@@ -12,6 +12,18 @@ Categories: **Added** · **Changed** · **Fixed** · **Deprecated** · **Removed
 ## [Unreleased]
 
 ### Added
+- **Partners game (v169, owner's idea — "coupled words"):** a new tile
+  on the home row for words that go together, like 打电话 / 接电话 /
+  回电话. You see a real sentence in English and in Chinese with one
+  word missing next to a noun you know; pick the word that completes
+  it. The wrong choices are the noun's other partners, so the round
+  trains telling them apart. After the pick the sentence fills in with
+  pinyin, the phrase is spoken, and the noun's other partners are
+  listed. Nouns you saved come first, then nouns you can read from
+  characters you know. Nothing is graded.
+- **Partner-word data (v169):** 221 everyday nouns with the verbs that
+  go with them, found by counting which verb–noun pairs recur in the
+  sentence corpus (the dictionary has almost none of these phrases).
 - **Context game (v168, owner's idea):** a new tile on the home row. A
   round shows 8 of your saved words (due ones first), each marked inside
   a real sentence chosen to use words you already know. Recall what the
@@ -29,6 +41,10 @@ Categories: **Added** · **Changed** · **Fixed** · **Deprecated** · **Removed
   shows "Keep pulling" → "Release to update".
 
 ### Changed
+- **Context: particles read as they sound (v169):** the pinyin over
+  one-character words like 了, 的, 着, 还 now shows their usual
+  in-sentence reading (le, de, zhe, hái) instead of the dictionary's
+  citation reading.
 - **New words: the whole pool, in short rounds (v166, owner request):**
   the game now draws from every 2–4 character word your characters can
   build (it used to see only the 500 most common two-character words,

@@ -21,6 +21,8 @@ export const DRILL_HELP = {
     "A group of related words. Tap each to reveal it, mark any you missed with ✗, then Continue.",
   confusable:
     "Two look-alikes shown side by side. Note what's different between them, then Continue.",
+  partners:
+    "A real sentence with one word missing — the word that goes with the marked noun. Pick it, then tap anywhere for the next one. The other choices are mostly words that also go with that noun, but mean something else. It's a game — nothing is graded.",
   context:
     "Read the sentence and recall what the marked word means in it. Tap to check, then say whether you had it. It's a game — nothing is graded.",
 } as const;

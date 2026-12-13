@@ -7,6 +7,7 @@ import {
   makeKnown,
   sentenceText,
   tatoebaUrl,
+  tokenPinyin,
   type ContextCard,
   type SentenceBank,
 } from "../lib/sentences";
@@ -172,14 +173,17 @@ function ContextCardView({
   const { word, sentence } = card;
 
   const pinyinOf = (tok: string) =>
-    findWord(tok)?.pinyin ?? [...tok].map((c) => firstReading(chars[c]?.pinyin ?? "")).join(" ");
+    tokenPinyin(
+      tok,
+      findWord(tok)?.pinyin ?? [...tok].map((c) => firstReading(chars[c]?.pinyin ?? "")).join(" "),
+    );
   const row = findWord(word);
   const defs = useResolvedDefs(row?.definitions ?? chars[word]?.definitions ?? []);
   const gloss = defs.slice(0, 3).join("; ");
 
   return (
     <div
-      className={`combined-card-surface context-surface${revealed ? " is-revealed" : ""}`}
+      className={`combined-card-surface context-surface${revealed ? " is-static" : ""}`}
       onClick={revealed ? undefined : onReveal}
       role={revealed ? undefined : "button"}
       tabIndex={revealed ? undefined : 0}

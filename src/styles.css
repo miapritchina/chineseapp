@@ -4528,7 +4528,7 @@ body {
 /* Context game (v168): a saved word inside a real sentence. Each token
    is a pinyin-over-hanzi column; the pinyin row is reserved before the
    reveal so the sentence doesn't jump when it fills in. */
-.context-surface.is-revealed {
+.context-surface.is-static {
   cursor: default;
 }
 .context-sentence {
@@ -4583,5 +4583,58 @@ body {
 }
 .context-source {
   font-size: var(--caption);
+  color: var(--muted);
+}
+
+/* Partners game (v169): the Context sentence with one word missing,
+   the English above it as the prompt, and a 2×2 grid of candidates. */
+.partner-english {
+  font-size: var(--heading-1);
+  line-height: 1.35;
+  max-width: 28em;
+}
+.context-token.is-gap .context-token-hanzi {
+  color: var(--muted);
+}
+.context-token.is-filled.is-correct .context-token-hanzi,
+.context-token.is-filled.is-correct .context-token-pinyin {
+  color: var(--grade-good);
+}
+.context-token.is-filled.is-reveal .context-token-hanzi,
+.context-token.is-filled.is-reveal .context-token-pinyin {
+  color: var(--grade-easy);
+}
+.partner-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  width: min(320px, 100%);
+}
+.partner-option {
+  font-family: var(--font-hanzi, inherit);
+  font-size: var(--hanzi-medium);
+  line-height: 1.2;
+  padding: 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.partner-option.is-correct {
+  border-color: var(--grade-good);
+  box-shadow: 0 0 0 1px var(--grade-good);
+}
+.partner-option.is-wrong {
+  border-color: var(--grade-again);
+  box-shadow: 0 0 0 1px var(--grade-again);
+}
+.partner-option.is-reveal {
+  border-color: var(--grade-easy);
+  box-shadow: 0 0 0 1px var(--grade-easy);
+}
+.partner-family {
+  font-size: var(--body);
   color: var(--muted);
 }

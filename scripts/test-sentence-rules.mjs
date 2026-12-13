@@ -6,9 +6,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   MAX_HANZI,
+  easierBy,
   isCjkToken,
   isCleanSentence,
+  isUnsavory,
+  minePairs,
   normalizeSentence,
+  pairsIn,
   pruneBank,
   resplit,
 } from "./sentence-rules.mjs";
@@ -71,6 +75,132 @@ test("pruneBank keeps the easiest sentences per word", () => {
   assert.deepEqual(kept.map((x) => x.id).sort(), [1, 2, 4]);
 });
 
+test("pruneBank never drops a must-keep sentence", () => {
+  const s = (id, ...tokens) => ({ id, tokens, english: "x" });
+  const all = [s(1, "我", "好"), s(2, "我", "好", "我"), s(3, "我", "好", "。")];
+  const kept = pruneBank(all, () => 1, 1, new Set([3]));
+  assert.deepEqual(kept.map((x) => x.id).sort(), [1, 3]);
+});
+
+test("isUnsavory flags adult content by whole word only", () => {
+  assert.ok(isUnsavory("She stripped and made money."));
+  assert.ok(!isUnsavory("He lives in Essex."));
+  assert.ok(!isUnsavory("Answer the phone."));
+});
+
+// A toy lexicon: 打 接 洗 are verbs, 电话 衣服 办公室 nouns.
+const VERBS = new Set(["打", "接", "洗", "有", "办"]);
+const NOUNS = new Set(["电话", "衣服", "公室"]);
+const WORDS = new Set([...VERBS, ...NOUNS, "打电话", "办公室"]);
+const pos = {
+  isVerb: (w) => VERBS.has(w),
+  isNoun: (w) => NOUNS.has(w),
+  isWord: (w) => WORDS.has(w),
+};
+
+test("pairsIn finds neighbours, pairs across gap words, and fused words", () => {
+  const find = (...tokens) => pairsIn(tokens, pos.isVerb, pos.isNoun, pos.isWord);
+  assert.deepEqual(find("他", "接", "电话"), [["接", "电话", false]]);
+  assert.deepEqual(find("他", "打", "了", "个", "电话"), [["打", "电话", false]]);
+  assert.deepEqual(find("我", "打电话"), [["打", "电话", true]]);
+  // Three words between is too far; a non-gap word breaks the pair.
+  assert.deepEqual(find("打", "了", "一", "个", "电话"), []);
+  assert.deepEqual(find("接", "他", "电话"), []);
+});
+
+const corpus = (lines) =>
+  lines.map((line, i) => ({ id: i + 1, tokens: line.split(" "), english: "x" }));
+const mine = (sentences, extra = {}) =>
+  minePairs(sentences, {
+    ...pos,
+    isMeasureOf: () => false,
+    sameMeaning: (a, b) => a === b,
+    easier: easierBy(() => 1),
+    ...extra,
+  });
+// Filler sentences keep the verbs from looking common, so the toy
+// pairs clear the mutual-information bar.
+const noise = Array.from({ length: 60 }, () => "我 很 好");
+
+test("minePairs keeps recurring pairs and drops rare ones", () => {
+  const found = mine(
+    corpus([
+      "他 接 电话",
+      "我 接 电话 了",
+      "你 接 了 电话",
+      "我 打电话",
+      "你 打电话 吧",
+      "他 打 了 电话",
+      "我 洗 电话",
+      ...noise,
+    ]),
+  );
+  assert.equal(found.length, 1);
+  assert.equal(found[0].base, "电话");
+  assert.deepEqual(found[0].partners.map((p) => p.partner).sort(), ["打", "接"]);
+});
+
+test("minePairs wants a fused word seen apart too (办公室 is no pair)", () => {
+  const found = mine(corpus(["我 在 办公室", "他 去 办公室", "办公室 很 大", ...noise]));
+  assert.deepEqual(found, []);
+});
+
+test("minePairs skips stop verbs and the noun's own measure word", () => {
+  const lines = [
+    "我 有 电话",
+    "他 有 电话",
+    "你 有 电话",
+    "他 接 电话",
+    "我 接 电话",
+    "你 接 电话",
+  ];
+  assert.deepEqual(
+    mine(corpus([...lines, ...noise]))[0].partners.map((p) => p.partner),
+    ["接"],
+  );
+  assert.deepEqual(mine(corpus([...lines, ...noise]), { isMeasureOf: (p) => p === "接" }), []);
+});
+
+test("minePairs shows a partner only in sentences free of its rivals", () => {
+  const found = mine(
+    corpus([
+      "他 接 电话",
+      "我 接 电话",
+      "你 接 电话 再 打 电话",
+      "他 打 电话",
+      "我 打 电话",
+      "你 打 电话 吧",
+      ...noise,
+    ]),
+  );
+  assert.equal(found[0].partners.length, 2);
+  for (const p of found[0].partners) {
+    for (const s of p.examples) assert.ok(!(s.tokens.includes("接") && s.tokens.includes("打")));
+  }
+});
+
+test("minePairs groups same-meaning verbs and offers unseen verbs as fillers", () => {
+  const found = mine(
+    corpus([
+      "他 接 电话",
+      "我 接 电话",
+      "你 接 电话",
+      "他 打 电话",
+      "我 打 电话",
+      "你 打 电话",
+      "他 洗 衣服",
+      "我 洗 衣服",
+      "你 洗 衣服",
+      ...noise,
+    ]),
+    { sameMeaning: (a, b) => a === b || (a !== "洗" && b !== "洗") },
+  );
+  const phone = found.find((b) => b.base === "电话");
+  assert.equal(new Set(phone.partners.map((p) => p.group)).size, 1);
+  assert.deepEqual(phone.fillers, ["洗"]);
+  assert.deepEqual(found.find((b) => b.base === "衣服").fillers.sort(), ["打", "接"]);
+});
+
 test("shipped bank honours the data contract", () => {
   const bank = JSON.parse(
     readFileSync(new URL("../public/sentences.json", import.meta.url), "utf8"),
@@ -91,6 +221,27 @@ test("shipped bank honours the data contract", () => {
   }
   for (const w of ["电话", "朋友", "喜欢", "打电话"])
     assert.ok(words.has(w), `no sentence for ${w}`);
+
+  assert.ok(bank.pairs.length > 150, `only ${bank.pairs.length} nouns with partners`);
+  for (const [base, fillers, partners] of bank.pairs) {
+    assert.ok(partners.length > 0, `${base} has no partners`);
+    const names = partners.map((p) => p[0]);
+    assert.equal(new Set(names).size, names.length, `${base} repeats a partner`);
+    assert.ok(!fillers.some((f) => names.includes(f)), `${base}: a filler is also a partner`);
+    for (const [partner, group, examples] of partners) {
+      assert.ok(Number.isInteger(group), `${partner}${base}: bad group`);
+      assert.ok(examples.length > 0, `${partner}${base}: no example`);
+      for (const i of examples) {
+        assert.ok(bank.sentences[i], `${partner}${base}: example ${i} is not in the bank`);
+      }
+    }
+  }
+  const phone = bank.pairs.find((p) => p[0] === "电话");
+  for (const v of ["打", "接"])
+    assert.ok(
+      phone[2].some((p) => p[0] === v),
+      `电话 lacks ${v}`,
+    );
 });
 
 let failed = 0;

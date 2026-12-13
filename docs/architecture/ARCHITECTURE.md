@@ -50,7 +50,7 @@ connection badges.
 | `public/phonetic-components.json` | Top-250 productive sound components | Static; built via `extract-phonetic-components.mjs` |
 | `public/sanzijing.json` | 三字经 standard edition (178 numbered couplets) + Giles 1900 translation + modern interpretation | Static; curated from Wikisource/ctext (v100–v101) |
 | `public/mnemonic-seeds.json` | 655 story mnemonics for the HSK 3.0 level 1–3 chars — the MAKE IT STICK starter ([ADR-0018](../decisions/0018-pregenerated-mnemonic-seeds.md)); user edits live in `user_mnemonics` | Static; hand-written (v155), loaded by `useMnemonicSeeds` |
-| `public/sentences.json` | Sentence bank (v168, [ADR-0021](../decisions/0021-static-tatoeba-sentence-bank.md)): ~42k Tatoeba sentences (CC BY 2.0 FR) with English, each cut into words — `[tatoeba id, space-separated tokens, English]`. ≤8 easiest sentences per word | Static; built via `build-sentence-bank.mjs` (rules in `sentence-rules.mjs`); lazy-loaded by `useSentenceBank` on first use, never at app start |
+| `public/sentences.json` | Sentence bank (v168, [ADR-0021](../decisions/0021-static-tatoeba-sentence-bank.md)): ~42k Tatoeba sentences (CC BY 2.0 FR) with English, each cut into words — `[tatoeba id, space-separated tokens, English]`. ≤8 easiest sentences per word. Also carries `pairs` (v169): 221 nouns with their partner verbs — `[noun, filler verbs, [[verb, meaning group, sentence indexes], …]]` | Static; built via `build-sentence-bank.mjs` (rules in `sentence-rules.mjs`); lazy-loaded by `useSentenceBank` on first use, never at app start |
 | Supabase `words` table | ~91k words: pinyin, defs, HSK, rank | Static seed via `seed-supabase.mjs`; queried at runtime |
 | Supabase `user_saves`, `user_fsrs_state`, `user_mnemonics`, `user_sentences`, `user_sentence_draft` | User-private state — **the source of truth** | Live; `localStorage` is an offline read-cache only |
 | Supabase `user_review_log` | Append-only grade log (v99) — raw material for future FSRS parameter optimization. Since v104 also records `wordInference` outcomes (prev_card null), and `useWordInference` reads them back so correctly answered inference words stay retired (and misses rest 14 days) across devices. Auto-graded drills also store their raw 0–1 `score` (additive column, migration 0014; null for self-graded rows) | Live; insert from `useReview`, select from `useWordInference` |
@@ -194,7 +194,9 @@ for an explicit 🔊 tap):
   recall) and cluster recall.
 - **The character is one of the options → audio waits for the pick,**
   or naming it early would name the answer: reverse recognition, cloze,
-  word-build, and the Forge / Pairs / Chain games.
+  word-build, the Forge / Pairs / Chain games, and Partners — which
+  speaks the phrase (verb + noun) and, when Youdao has no recording of
+  it, the verb alone (`speak`'s `alt`) before any device voice.
 - The write drill is the one place that speaks *without* a character on
   screen — it reads the prompt aloud so you know what to draw.
 
@@ -322,7 +324,21 @@ English, then "Missed it" / "Had it". `lib/sentences.ts` picks the
 sentence whose other words the user knows best (`makeKnown`: saved, or
 spelled entirely from characters of saved words), shorter on ties, at
 random among the top three; two-word sentences are a last resort.
-Ungraded like the other games — no FSRS writes, no persisted state. Since v106 the default session order is an
+Ungraded like the other games — no FSRS writes, no persisted state.
+**Partners** (v169) is the coupled-words game on the same file: a bank
+sentence with the verb missing next to a marked noun, the English as
+the prompt, four candidates. `minePairs` (build time,
+`scripts/sentence-rules.mjs`) keeps verb+noun pairs that recur (≥3)
+and are specific to the noun (PMI ≥ 3.5), counts a fused dictionary
+word (打电话) only if the pair is also seen apart, drops the noun's own
+measure word, and shows a verb only in sentences free of the noun's
+other partners. `lib/partners.ts` deals the round: saved nouns first
+(and the noun inside a saved verb+noun word), then nouns readable from
+known characters; wrong answers are the noun's other partners — never
+one sharing a dictionary definition with the answer (说 / 讲) — topped
+up with filler verbs never seen with that noun. Sentence pinyin in
+both games goes through `tokenPinyin`, which patches the citation
+reading of common one-character words (了 → le). Since v106 the default session order is an
 activity **interleave**, not a grouped run: `interleaveByActivity`
 (drillGen) round-robins across drill groups (meaning/sound unified),
 most-overdue first within each group, the neediest group leading each

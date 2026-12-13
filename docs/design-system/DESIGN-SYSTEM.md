@@ -485,7 +485,7 @@ Retired drill (facet = familyTransfer) — owner saw no value. Component deleted
 
 ### 7.22a GamesBar *(v161)*
 
-**What:** Row of six game tiles (icon + name) — New words, Context, Chain, Forge, Pairs, Sweep. Tiles whose game lacks material are disabled; the whole row hides when none is ready. **Where:** Home, above SavedShelf (moved off ReviewLaunch). **Classes:** `.games-bar`, `.games-row`, `.game-tile` (+ `:disabled`), `.game-tile-icon`, `.game-tile-name`. Chain's tray overrides tile size via `.chain-tray .forge-piece` (60px, 5 per row) and shows misses in `.chain-miss`.
+**What:** Row of seven game tiles (icon + name) — New words, Context, Partners, Chain, Forge, Pairs, Sweep. Tiles whose game lacks material are disabled; the whole row hides when none is ready. **Where:** Home, above SavedShelf (moved off ReviewLaunch). **Classes:** `.games-bar`, `.games-row`, `.game-tile` (+ `:disabled`), `.game-tile-icon`, `.game-tile-name`. Chain's tray overrides tile size via `.chain-tray .forge-piece` (60px, 5 per row) and shows misses in `.chain-miss`.
 
 ### 7.22b PullToRefresh *(v167)*
 

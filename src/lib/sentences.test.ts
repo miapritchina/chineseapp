@@ -6,6 +6,7 @@ import {
   parseSentenceBank,
   pickSentence,
   sentenceText,
+  tokenPinyin,
 } from "./sentences";
 
 const bank = parseSentenceBank({
@@ -75,5 +76,16 @@ describe("buildContextRound", () => {
     expect(
       buildContextRound(bank, ["银行", "朋友", "电话"], isKnown, new Set(), () => 0, 2),
     ).toHaveLength(2);
+  });
+});
+
+describe("tokenPinyin", () => {
+  it("reads common one-character words as they sound in a sentence", () => {
+    expect(tokenPinyin("了", "liǎo")).toBe("le");
+    expect(tokenPinyin("还", "huán")).toBe("hái");
+  });
+  it("keeps the dictionary reading for everything else", () => {
+    expect(tokenPinyin("电话", "diàn huà")).toBe("diàn huà");
+    expect(tokenPinyin("了解", "liǎo jiě")).toBe("liǎo jiě");
   });
 });
