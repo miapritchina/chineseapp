@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pickVoice, firstReading, prefetchSpeech, youdaoUrl } from "./speech";
 
 const v = (name: string, lang: string, localService = true) => ({ name, lang, localService });
@@ -81,5 +81,77 @@ describe("prefetchSpeech", () => {
       prefetchSpeech(["雨"]);
       expect(calls).toEqual([]);
     }, false);
+  });
+});
+
+describe("speak fallbacks", () => {
+  // A stand-in <audio>: records each src it is given and fails to play
+  // any text listed in `missing`.
+  const withAudio = async (missing: string[]) => {
+    const played: string[] = [];
+    const spoken: string[] = [];
+    class FakeAudio {
+      preload = "";
+      onerror: (() => void) | null = null;
+      private current = "";
+      set src(value: string) {
+        this.current = value;
+        played.push(value);
+      }
+      get src() {
+        return this.current;
+      }
+      play() {
+        return missing.some((m) => this.current === youdaoUrl(m))
+          ? Promise.reject(new Error("no audio"))
+          : Promise.resolve();
+      }
+      pause() {}
+    }
+    vi.stubGlobal("Audio", FakeAudio);
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        constructor(public text: string) {}
+      },
+    );
+    vi.stubGlobal("speechSynthesis", {
+      speaking: false,
+      pending: false,
+      getVoices: () => [],
+      cancel: () => {},
+      speak: (u: { text: string }) => spoken.push(u.text),
+    });
+    vi.resetModules();
+    const fresh = await import("./speech");
+    return { played, spoken, fresh };
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it("tries the shorter text in the neural voice before the device voice", async () => {
+    const { played, spoken, fresh } = await withAudio(["出问题"]);
+    fresh.speak("出问题", "zh-CN", "出");
+    await settle();
+    expect(played).toEqual([fresh.youdaoUrl("出问题"), fresh.youdaoUrl("出")]);
+    expect(spoken).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+
+  it("falls back to the device voice with the full text when both fail", async () => {
+    const { played, spoken, fresh } = await withAudio(["出问题", "出"]);
+    fresh.speak("出问题", "zh-CN", "出");
+    await settle();
+    expect(played).toHaveLength(2);
+    expect(spoken).toEqual(["出问题"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("without an alternative goes straight to the device voice", async () => {
+    const { played, spoken, fresh } = await withAudio(["出问题"]);
+    fresh.speak("出问题");
+    await settle();
+    expect(played).toHaveLength(1);
+    expect(spoken).toEqual(["出问题"]);
+    vi.unstubAllGlobals();
   });
 });

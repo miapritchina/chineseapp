@@ -82,6 +82,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   │   ├── PullToRefresh            Long pull-down on home → check for a new build + reload (v167)
 │   │   ├── ForgePage / PairsPage / ChainPage  Games: forge, memory match, 接龙 (ungraded)
 │   │   ├── ContextPage              Game: recall a saved word inside a real sentence (v168, ungraded)
+│   │   ├── PartnersPage             Game: pick the verb that goes with a noun — 打/接 + 电话 (v169, ungraded)
 │   │   ├── LearnPage                Lesson cards that teach instead of test
 │   │   ├── ProductionCard           Drill: Hanzi Writer trace quiz
 │   │   ├── DisambiguationCard       Leech-cluster side-by-side compare
@@ -117,6 +118,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │       ├── sift.ts                  Sift triage pool (due words, strongest first)
 │       ├── flashcards.ts            Flashcards deck (due first, then weakest not-due filler)
 │       ├── sentences.ts             Sentence bank index + Context round picker (known-word coverage)
+│       ├── partners.ts              Partners round: gap finder, rival/filler options, noun priority
 │       ├── learn.ts                 Learn-mode material picker
 │       ├── share.ts                 profile share links (?share=token → live saved set)
 │       ├── analytics.ts             PostHog (personal project) usage events + activeSurface (ADR-0019/0020)
@@ -126,7 +128,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   ├── phonetic-components.json     Top-250 productive sound components
 │   ├── mnemonic-seeds.json          655 story mnemonics, HSK 3.0 lv 1–3 chars (ADR-0018)
 │   ├── sanzijing.json               三字经 (1068 chars) + Giles translation
-│   ├── sentences.json               Sentence bank: ~42k Tatoeba sentences cut into words (ADR-0021)
+│   ├── sentences.json               Sentence bank: ~42k Tatoeba sentences cut into words + partner-word pairs (ADR-0021)
 │   ├── favicon.svg                  中 glyph (drawn as shapes)
 │   └── pwa-*.png, apple-touch-icon.png, maskable-icon-*.png
 ├── scripts/

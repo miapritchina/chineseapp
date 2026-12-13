@@ -111,9 +111,11 @@ function speakWithSynth(text: string, lang: string): void {
 
 /**
  * Speak `text` once, cancelling whatever is playing. Neural MP3 when
- * reachable; device TTS otherwise.
+ * reachable; device TTS otherwise. `alt` is a shorter text to try in
+ * the neural voice first when `text` has no recording — the endpoint
+ * knows words and set phrases, not every verb+noun pair.
  */
-export function speak(text: string, lang: string = "zh-CN"): void {
+export function speak(text: string, lang: string = "zh-CN", alt?: string): void {
   if (typeof window === "undefined") return;
   stopSpeech();
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
@@ -127,15 +129,20 @@ export function speak(text: string, lang: string = "zh-CN"): void {
       audioEl.preload = "auto";
     }
     const el = audioEl;
-    let fellBack = false;
-    const fallback = () => {
-      if (fellBack) return;
-      fellBack = true;
-      speakWithSynth(text, lang);
+    // onerror and the play() rejection both report one failure.
+    const attempt = (src: string, onFail: () => void) => {
+      let failed = false;
+      const once = () => {
+        if (failed) return;
+        failed = true;
+        onFail();
+      };
+      el.onerror = once;
+      el.src = src;
+      void el.play().catch(once);
     };
-    el.onerror = fallback;
-    el.src = youdaoUrl(text);
-    void el.play().catch(fallback);
+    const synth = () => speakWithSynth(text, lang);
+    attempt(youdaoUrl(text), alt ? () => attempt(youdaoUrl(alt), synth) : synth);
   } catch {
     speakWithSynth(text, lang);
   }
@@ -174,8 +181,8 @@ export function setAutoSpeakEnabled(on: boolean): void {
 }
 
 /** speak(), but only when the auto-play toggle is on. */
-export function autoSpeak(text: string, lang: string = "zh-CN"): void {
-  if (autoSpeakOn) speak(text, lang);
+export function autoSpeak(text: string, lang: string = "zh-CN", alt?: string): void {
+  if (autoSpeakOn) speak(text, lang, alt);
 }
 
 /** Stop whatever's playing (used on unmount and before a new speak). */

@@ -2,6 +2,7 @@
 // words at build time (scripts/build-sentence-bank.mjs →
 // public/sentences.json). Powers the Context game: a saved word shown
 // inside a sentence made, as far as possible, of words the user knows.
+// The same file carries the partner-word data (lib/partners.ts).
 
 import { shuffle, type Rand } from "./drillGen";
 
@@ -11,14 +12,33 @@ export interface BankSentence {
   english: string;
 }
 
+// A verb that goes with a noun (接 with 电话) and the sentences showing
+// it. Verbs of one `group` mean the same and are never offered against
+// each other.
+export interface Partner {
+  partner: string;
+  group: number;
+  examples: number[];
+}
+
+export interface PartnerSet {
+  base: string;
+  // Verbs never seen with the noun: safe wrong answers.
+  fillers: string[];
+  partners: Partner[];
+}
+
 export interface SentenceBank {
   sentences: BankSentence[];
   // word → indexes into `sentences` where it appears as a whole token.
   byWord: Map<string, number[]>;
+  // noun → its partner verbs.
+  partners: Map<string, PartnerSet>;
 }
 
 export interface RawSentenceBank {
   sentences: [number, string, string][];
+  pairs?: [string, string[], [string, number, number[]][]][];
 }
 
 const CJK_ONLY = /^[㐀-鿿]+$/;
@@ -40,11 +60,84 @@ export function parseSentenceBank(raw: RawSentenceBank): SentenceBank {
       else byWord.set(w, [idx]);
     }
   }
-  return { sentences, byWord };
+  const partners = new Map<string, PartnerSet>();
+  for (const [base, fillers, list] of raw.pairs ?? []) {
+    partners.set(base, {
+      base,
+      fillers,
+      partners: list.map(([partner, group, examples]) => ({ partner, group, examples })),
+    });
+  }
+  return { sentences, byWord, partners };
 }
 
 export function sentenceText(s: BankSentence): string {
   return s.tokens.join("");
+}
+
+// The dictionary gives one citation reading per character, which for
+// the commonest one-character words is not how they sound in a
+// sentence (了 liǎo, 着 zhāo, 还 huán). Their usual running-text reading:
+const RUNNING_READING: Record<string, string> = {
+  了: "le",
+  的: "de",
+  着: "zhe",
+  得: "de",
+  地: "de",
+  吗: "ma",
+  呢: "ne",
+  吧: "ba",
+  啊: "a",
+  们: "men",
+  个: "gè",
+  还: "hái",
+  都: "dōu",
+  要: "yào",
+  会: "huì",
+  行: "xíng",
+  长: "cháng",
+  为: "wèi",
+  和: "hé",
+  没: "méi",
+  不: "bù",
+  好: "hǎo",
+  看: "kàn",
+  大: "dà",
+  只: "zhǐ",
+  种: "zhǒng",
+  中: "zhōng",
+  少: "shǎo",
+  过: "guò",
+  那: "nà",
+  哪: "nǎ",
+  谁: "shéi",
+  给: "gěi",
+  说: "shuō",
+  教: "jiāo",
+  更: "gèng",
+  当: "dāng",
+  发: "fā",
+  干: "gàn",
+  分: "fēn",
+  几: "jǐ",
+  把: "bǎ",
+  便: "biàn",
+  重: "zhòng",
+  正: "zhèng",
+  难: "nán",
+  数: "shù",
+  空: "kōng",
+  将: "jiāng",
+  喝: "hē",
+  累: "lèi",
+  差: "chà",
+  花: "huā",
+};
+
+// Pinyin to print over a sentence token. `dictPinyin` is the reading
+// the caller found for it (dictionary row or character data).
+export function tokenPinyin(tok: string, dictPinyin: string): string {
+  return RUNNING_READING[tok] ?? dictPinyin;
 }
 
 export function tatoebaUrl(s: BankSentence): string {
@@ -84,8 +177,10 @@ export function pickSentence(
   isKnown: (word: string) => boolean,
   rand: Rand = Math.random,
   avoid: Set<number> = new Set(),
+  // Sentence indexes to choose among; default: every sentence with the word.
+  among: number[] = bank.byWord.get(word) ?? [],
 ): BankSentence | null {
-  const candidates = (bank.byWord.get(word) ?? [])
+  const candidates = among
     .map((i) => bank.sentences[i])
     .filter((s) => !avoid.has(s.id))
     .map((s) => {
