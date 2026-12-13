@@ -12,6 +12,17 @@ Categories: **Added** · **Changed** · **Fixed** · **Deprecated** · **Removed
 ## [Unreleased]
 
 ### Added
+- **Context game (v168, owner's idea):** a new tile on the home row. A
+  round shows 8 of your saved words (due ones first), each marked inside
+  a real sentence chosen to use words you already know. Recall what the
+  word means there, tap to see its meaning, the pinyin over every word
+  and the English, then mark "Missed it" or "Had it". Tap any word in
+  the revealed sentence to open it. Nothing is graded; the round ends
+  with your score and the words you missed.
+- **Sentence bank (v168):** ~42,000 real Chinese sentences with English
+  from Tatoeba, each cut into words — the material behind Context and
+  the coming coupled-words exercise
+  ([ADR-0021](docs/decisions/0021-static-tatoeba-sentence-bank.md)).
 - **Pull down to update (v167, owner request):** on the home screen, a
   long pull-down checks for a new app version and reloads onto it — the
   installed app had no way to reload. A short pull does nothing; a pill
