@@ -51,6 +51,7 @@ import { StatsPage } from "./components/StatsPage";
 import { ForgePage } from "./components/ForgePage";
 import { PairsPage } from "./components/PairsPage";
 import { ChainPage } from "./components/ChainPage";
+import { ContextPage } from "./components/ContextPage";
 import { forgeWordPool } from "./lib/forge";
 import { PAIRS_PER_BOARD } from "./lib/pairs";
 import { chainPool, pickChainStart } from "./lib/chain";
@@ -79,7 +80,7 @@ const NEW_WORDS_ROUND = 15;
 // Flashcards whose audio is fetched before the deck is even opened.
 const FLASHCARD_AUDIO_WARM = 3;
 // Build label shown in the hamburger menu + stamped on every bug report.
-const APP_VERSION = "chinese v167";
+const APP_VERSION = "chinese v168";
 
 export function App() {
   const dict = useDictionary();
@@ -416,7 +417,7 @@ export function App() {
   const [learnWords, setLearnWords] = useState<string[] | null>(null);
   // Games (v116): pure play. Launched from the home page since v161 —
   // they open on #/review and closing goes straight back home.
-  const [gameOpen, setGameOpen] = useState<"forge" | "pairs" | "chain" | null>(null);
+  const [gameOpen, setGameOpen] = useState<"forge" | "pairs" | "chain" | "context" | null>(null);
   // New words / Family sweep run inside ReviewPage; this marks such a
   // session as a home-launched game so closing it returns home too.
   const [reviewGame, setReviewGame] = useState<"newWords" | "sweep" | null>(null);
@@ -845,6 +846,16 @@ export function App() {
           }}
         />
       )}
+      {showReview && gameOpen === "context" && (
+        <ContextPage
+          words={pairsPool}
+          onClose={() => closeHashPage("#/review")}
+          onOpenEntity={(key) => {
+            if ([...key].length > 1) void openWord(key);
+            else openChar(key);
+          }}
+        />
+      )}
       {showReview && focusWords && (
         <FocusPage
           words={focusWords}
@@ -1124,6 +1135,13 @@ export function App() {
                 name: "New words",
                 ready: inferenceWords.length > 0,
                 onStart: () => playGame(startNewWordsRound),
+              },
+              {
+                id: "context",
+                icon: "💬",
+                name: "Context",
+                ready: pairsPool.length > 0,
+                onStart: () => playGame(() => setGameOpen("context")),
               },
               {
                 id: "chain",

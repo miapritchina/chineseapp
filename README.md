@@ -50,3 +50,12 @@ migrations apply automatically on pushes that touch
 ## License
 
 Unspecified.
+
+## Data credits
+
+- Example sentences (`public/sentences.json`) are from
+  [Tatoeba](https://tatoeba.org), licensed
+  [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). Each
+  sentence carries its Tatoeba id; the app links to the sentence's page,
+  which names its author. The sentences were converted to simplified
+  script and cut into words.

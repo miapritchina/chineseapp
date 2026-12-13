@@ -4524,3 +4524,64 @@ body {
   color: var(--muted);
   font-size: var(--caption);
 }
+
+/* Context game (v168): a saved word inside a real sentence. Each token
+   is a pinyin-over-hanzi column; the pinyin row is reserved before the
+   reveal so the sentence doesn't jump when it fills in. */
+.context-surface.is-revealed {
+  cursor: default;
+}
+.context-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 5px;
+  row-gap: 10px;
+  width: 100%;
+}
+.context-token {
+  display: grid;
+  grid-template-rows: 14px auto;
+  justify-items: center;
+  row-gap: 3px;
+}
+.context-token-pinyin {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.context-token-hanzi {
+  font-family: var(--font-hanzi, inherit);
+  font-size: 30px;
+  line-height: 1.15;
+  border-bottom: 3px solid transparent;
+}
+.context-token.is-target .context-token-hanzi {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.context-token.is-target .context-token-pinyin {
+  color: var(--accent);
+}
+.context-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.context-answer-word {
+  font-family: var(--font-hanzi, inherit);
+  font-size: var(--hanzi-small);
+  color: var(--accent);
+}
+.context-english {
+  font-size: var(--body);
+  color: var(--muted);
+  line-height: 1.4;
+  max-width: 32em;
+}
+.context-source {
+  font-size: var(--caption);
+  color: var(--muted);
+}

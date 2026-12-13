@@ -30,6 +30,7 @@ number never changes, even if the ADR is superseded.
 | 0018 | [Ship pre-generated mnemonic seeds, not a live LLM call](0018-pregenerated-mnemonic-seeds.md) | Accepted |
 | 0019 | [Measure real usage with PostHog before reorganizing practice](0019-measure-usage-before-reorganizing.md) | Accepted |
 | 0020 | [Use PostHog's full free feature set (personal project)](0020-posthog-full-free-feature-set.md) | Accepted |
+| 0021 | [Sentence bank: Tatoeba, cut into words at build time, shipped static](0021-static-tatoeba-sentence-bank.md) | Accepted |
 
 ## Writing a new ADR
 

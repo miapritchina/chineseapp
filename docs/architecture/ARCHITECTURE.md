@@ -50,6 +50,7 @@ connection badges.
 | `public/phonetic-components.json` | Top-250 productive sound components | Static; built via `extract-phonetic-components.mjs` |
 | `public/sanzijing.json` | 三字经 standard edition (178 numbered couplets) + Giles 1900 translation + modern interpretation | Static; curated from Wikisource/ctext (v100–v101) |
 | `public/mnemonic-seeds.json` | 655 story mnemonics for the HSK 3.0 level 1–3 chars — the MAKE IT STICK starter ([ADR-0018](../decisions/0018-pregenerated-mnemonic-seeds.md)); user edits live in `user_mnemonics` | Static; hand-written (v155), loaded by `useMnemonicSeeds` |
+| `public/sentences.json` | Sentence bank (v168, [ADR-0021](../decisions/0021-static-tatoeba-sentence-bank.md)): ~42k Tatoeba sentences (CC BY 2.0 FR) with English, each cut into words — `[tatoeba id, space-separated tokens, English]`. ≤8 easiest sentences per word | Static; built via `build-sentence-bank.mjs` (rules in `sentence-rules.mjs`); lazy-loaded by `useSentenceBank` on first use, never at app start |
 | Supabase `words` table | ~91k words: pinyin, defs, HSK, rank | Static seed via `seed-supabase.mjs`; queried at runtime |
 | Supabase `user_saves`, `user_fsrs_state`, `user_mnemonics`, `user_sentences`, `user_sentence_draft` | User-private state — **the source of truth** | Live; `localStorage` is an offline read-cache only |
 | Supabase `user_review_log` | Append-only grade log (v99) — raw material for future FSRS parameter optimization. Since v104 also records `wordInference` outcomes (prev_card null), and `useWordInference` reads them back so correctly answered inference words stay retired (and misses rest 14 days) across devices. Auto-graded drills also store their raw 0–1 `score` (additive column, migration 0014; null for self-graded rows) | Live; insert from `useReview`, select from `useWordInference` |
@@ -184,7 +185,10 @@ for an explicit 🔊 tap):
 
 - **The character is the stimulus → audio arrives with it.** Flashcards,
   Sift, Learn lessons, Family sweep, the new-words card (its answer is a
-  meaning, so the sound gives nothing away), Disambiguation.
+  meaning, so the sound gives nothing away), Disambiguation, and the
+  Context game — which speaks the marked word only: Youdao has no
+  recording for most whole sentences, so the sentence is an explicit
+  🔊 tap that usually lands on the device voice.
 - **The sound is the answer being graded → audio waits for the reveal.**
   The combined recognition card (its Sound row grades exactly this
   recall) and cluster recall.
@@ -311,7 +315,14 @@ familySweep) live with the games since v141 — on the home page's
 `GamesBar` since v161 (moved off the launch screen; a game opens on
 `#/review` and closing it returns home). Tapping one starts a
 single-facet session (like Chain/Forge/Pairs); they are no longer drill toggles, are excluded from the "due"
-arithmetic. Since v106 the default session order is an
+arithmetic. **Context** (v168) is the sentence game: a round of 8 saved
+words (due first), each marked inside a sentence from the bank —
+recall the meaning, tap to reveal the gloss, per-word pinyin and the
+English, then "Missed it" / "Had it". `lib/sentences.ts` picks the
+sentence whose other words the user knows best (`makeKnown`: saved, or
+spelled entirely from characters of saved words), shorter on ties, at
+random among the top three; two-word sentences are a last resort.
+Ungraded like the other games — no FSRS writes, no persisted state. Since v106 the default session order is an
 activity **interleave**, not a grouped run: `interleaveByActivity`
 (drillGen) round-robins across drill groups (meaning/sound unified),
 most-overdue first within each group, the neediest group leading each
@@ -455,7 +466,9 @@ The app installs and runs offline from one service worker
   (`skipWaiting` + `clientsClaim`), so the `chinese vNN` label stays
   trustworthy after one reload.
 - **Runtime caches** — `data-chars.json` + `phonetic-components.json`
-  (StaleWhileRevalidate; ~3 MB, refreshed behind the response);
+  (StaleWhileRevalidate; ~3 MB, refreshed behind the response), and
+  `sentences.json` (~3.6 MB) under the same rule once the Context game
+  has been opened;
   `cdn.jsdelivr.net`
   (CacheFirst 30 days — hanzi-writer + per-char stroke data);
   `dict.youdao.com` (CacheFirst 180 days — per-word TTS MP3s, v106:
