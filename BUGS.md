@@ -27,6 +27,7 @@ feature broken) · **Medium** (annoying but workarounds exist) ·
 |---|---|---|---|
 | BUG-1 | Medium | Deep links `#/c/<char>` and `#/w/<word>` don't open EntitySheet | v84 QA |
 | BUG-4 | Cosmetic | Hamburger menu dismiss: Escape causes layout shift; outside-click occasionally misses on first tap | v84 QA |
+| BUG-23 | Cosmetic | WeiBei and Ming display fonts lack common simplified characters (开 学 电 视), so one word mixes two typefaces | Owner screenshot of Partners, v171 (font coverage checked) |
 
 > **BUG-1 note:** the routing now appears wired — `App.tsx` parses
 > `location.hash` on cold load (`parseHash` + `openFromHash`) and on

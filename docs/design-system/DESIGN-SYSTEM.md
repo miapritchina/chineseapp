@@ -24,6 +24,7 @@ A warm "paper and ink" palette: off-white background, near-black ink, a single m
 | `--text` | `#1d1b18` | `#ece7dc` | Primary ink / body text |
 | `--muted` | `#6b6359` | `#a39c8f` | Secondary text, captions, hints |
 | `--accent` | `#c3272b` | `#e07070` | Vermillion — CTAs, active states, error links |
+| `--question` | `#a16207` | `#f2c14e` | Gold — what a drill or game is asking about: marked word, blank, link character (v172) |
 | `--border` | `#e4dfd5` | `#2a2620` | Dividers, card outlines, input borders |
 
 > **Note:** `--surface` is now **defined in `:root`** (`#fefdfb` light, `#1d1a13` dark) — a slightly elevated tier between `--bg` and `--card-bg`. The `var(--surface, var(--bg))` fallbacks in the rules are now redundant but harmless.
@@ -97,6 +98,8 @@ Each `.review-btn-*` sets `--grade-color` to its tier color; the picked button t
 
 Dark overrides: Correct → `#6dba84` / `rgba(109,186,132,0.15)` / `#6dba84`; Wrong → `#f87171` / `rgba(248,113,113,0.15)` / `#f87171`.
 
+Rule (v172): `--question` gold = what is asked, red = accent or wrong, green = right. A right option the player missed (`.is-reveal`) is a **dashed green** outline, never blue.
+
 ### 2.7 Other one-off colors
 
 | Value | Where | Note |
@@ -117,6 +120,7 @@ Dark overrides: Correct → `#6dba84` / `rgba(109,186,132,0.15)` / `#6dba84`; Wr
   --text: #1d1b18;
   --muted: #6b6359;
   --accent: #c3272b;
+  --question: #a16207;
   --border: #e4dfd5;
 
   --role-iconic:         #16a34a;
@@ -138,6 +142,7 @@ Dark overrides: Correct → `#6dba84` / `rgba(109,186,132,0.15)` / `#6dba84`; Wr
     --text: #ece7dc;
     --muted: #a39c8f;
     --accent: #e07070;
+    --question: #f2c14e;
     --border: #2a2620;
 
     --role-iconic:         #4ade80;

@@ -11,6 +11,7 @@
   --text: #1d1b18;
   --muted: #6b6359;
   --accent: #c3272b;
+  --question: #a16207;
   --border: #e4dfd5;
 
   /* Decomposition role palette — Dong Chinese convention.
@@ -69,6 +70,7 @@
     --text: #ece7dc;
     --muted: #a39c8f;
     --accent: #e07070;
+    --question: #f2c14e;
     --border: #2a2620;
     /* Role colors lightened ~20% for dark-mode contrast (UX-10).
        Dong Chinese convention — see :root block for the mapping. */
@@ -701,8 +703,7 @@ body {
   box-shadow: 0 0 0 1px var(--grade-again);
 }
 .inference-option.is-reveal {
-  border-color: var(--grade-easy);
-  box-shadow: 0 0 0 1px var(--grade-easy);
+  border: 2px dashed var(--grade-good);
 }
 .inference-option:disabled {
   cursor: default;
@@ -747,7 +748,7 @@ body {
   gap: 4px;
 }
 .cloze-blank {
-  color: var(--muted);
+  color: var(--question);
 }
 .cloze-solved {
   /* Green, not the vermillion accent — the filled-in character is the
@@ -1499,7 +1500,7 @@ body {
   gap: 4px;
 }
 .disambig-cell.is-focus {
-  border-color: var(--accent);
+  border-color: var(--question);
 }
 .disambig-cell-glyph {
   font-family: "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", system-ui, sans-serif;
@@ -4810,10 +4811,10 @@ body {
 }
 .chain-word.is-head {
   font-size: var(--hanzi-medium);
-  border-color: var(--accent);
+  border-color: var(--question);
 }
 .chain-link-char {
-  color: var(--accent);
+  color: var(--question);
   font-weight: 600;
 }
 /* Build-the-word tray (v121) — what you've tapped (link char accented),
@@ -4835,12 +4836,12 @@ body {
   background: var(--surface);
 }
 .chain-build-link {
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--question);
+  border-color: var(--question);
 }
 .forge-piece.chain-tile-link:not(.is-wrong) {
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--question);
+  border-color: var(--question);
 }
 .chain-build-slot {
   font-size: var(--hanzi-medium);
@@ -4915,11 +4916,11 @@ body {
   border-bottom: 3px solid transparent;
 }
 .context-token.is-target .context-token-hanzi {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+  color: var(--question);
+  border-bottom-color: var(--question);
 }
 .context-token.is-target .context-token-pinyin {
-  color: var(--accent);
+  color: var(--question);
 }
 .context-answer {
   display: flex;
@@ -4930,7 +4931,7 @@ body {
 .context-answer-word {
   font-family: var(--font-hanzi, inherit);
   font-size: var(--hanzi-small);
-  color: var(--accent);
+  color: var(--question);
 }
 .context-english {
   font-size: var(--body);
@@ -4951,7 +4952,7 @@ body {
   max-width: 28em;
 }
 .context-token.is-gap .context-token-hanzi {
-  color: var(--muted);
+  color: var(--question);
 }
 .context-token.is-filled.is-correct .context-token-hanzi,
 .context-token.is-filled.is-correct .context-token-pinyin {
@@ -4959,7 +4960,7 @@ body {
 }
 .context-token.is-filled.is-reveal .context-token-hanzi,
 .context-token.is-filled.is-reveal .context-token-pinyin {
-  color: var(--grade-easy);
+  color: var(--grade-good);
 }
 .partner-options {
   display: grid;
@@ -4988,8 +4989,7 @@ body {
   box-shadow: 0 0 0 1px var(--grade-again);
 }
 .partner-option.is-reveal {
-  border-color: var(--grade-easy);
-  box-shadow: 0 0 0 1px var(--grade-easy);
+  border: 2px dashed var(--grade-good);
 }
 .partner-family {
   font-size: var(--body);
