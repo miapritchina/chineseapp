@@ -49,7 +49,7 @@ connection badges.
 | `public/data-chars.json` | ~10k chars + components + etymology | Static; built via `extract-chinese.mjs` |
 | `public/phonetic-components.json` | Top-250 productive sound components | Static; built via `extract-phonetic-components.mjs` |
 | `public/sanzijing.json` | 三字经 standard edition (178 numbered couplets) + Giles 1900 translation + modern interpretation | Static; curated from Wikisource/ctext (v100–v101) |
-| `public/daodejing.json` | 道德经 ([ADR-0023](../decisions/0023-dao-book-private-import.md)): 81 chapters of the Wang Bi text in 594 lines, pinyin and simplified forms for its characters, and the Mathews number → character table the PDF import needs. No English | Static; built via `build-daodejing.mjs` from `scripts/daodejing/*.txt`; loaded by `useDaodejing` when the page opens |
+| `public/daodejing.json` | 道德经 ([ADR-0023](../decisions/0023-dao-book-private-import.md)): 81 chapters of the Wang Bi text in 594 lines, pinyin and simplified forms for its characters, and the Mathews number → character table the PDF import needs. No English | Static; built via `build-daodejing.mjs` from `scripts/daodejing/*.txt`; loaded by `useDaodejing` when the page opens, with a `?v=` to bump when its shape changes (the service worker serves the old copy first) |
 | `public/mnemonic-seeds.json` | 655 story mnemonics for the HSK 3.0 level 1–3 chars — the MAKE IT STICK starter ([ADR-0018](../decisions/0018-pregenerated-mnemonic-seeds.md)); user edits live in `user_mnemonics` | Static; hand-written (v155), loaded by `useMnemonicSeeds` |
 | `public/sentences.json` | Sentence bank (v168, [ADR-0021](../decisions/0021-static-tatoeba-sentence-bank.md)): ~42k Tatoeba sentences (CC BY 2.0 FR) with English, each cut into words — `[tatoeba id, space-separated tokens, English]`. ≤8 easiest sentences per word. Also carries `pairs` (v169): 221 nouns with their partner verbs — `[noun, filler verbs, [[verb, meaning group, sentence indexes], …]]` | Static; built via `build-sentence-bank.mjs` (rules in `sentence-rules.mjs`); lazy-loaded by `useSentenceBank` on first use, never at app start |
 | Supabase `words` table | ~91k words: pinyin, defs, HSK, rank | Static seed via `seed-supabase.mjs`; queried at runtime |
@@ -395,6 +395,7 @@ Two patterns coexist:
   `{ kind: "word"|"char", key, view?: "sheet"|"tree" }` — `view`
   defaults to `"sheet"` (EntitySheet); `"tree"` renders the full d3
   `TreeModal`.
+  Closing rewinds those entries, so the URL names only what is open.
 - **Top-level pages** (`#/review`, `#/cards`, `#/explore`, `#/classic`,
   `#/dao`, `#/sentence`, `#/stats`): a plain `hashchange` listener in
   `App.tsx` toggles a flag. No modal-stack involvement.

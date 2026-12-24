@@ -74,6 +74,12 @@ Categories: **Added** · **Changed** · **Fixed** · **Deprecated** · **Removed
   words and ends with your score and an "Another round" button.
 
 ### Fixed
+- **A closed word sheet stays closed (v172):** closing the sheet with ✕,
+  a swipe or a tap outside left the word in the address, so a reload
+  opened it again. Closing now returns the address to where you were.
+- **Dao page crash after updating (v172):** the first visit after v171
+  combined the new page with the previous version's saved text and
+  failed with "undefined is not an object".
 - **Family sweep starts again (v165, [BUG-22](BUGS.md)):** the game
   has opened to "All caught up" since v137; it now plays its 12-round
   sweep.

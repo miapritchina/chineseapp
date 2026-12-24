@@ -31,9 +31,19 @@ export function useModalStack() {
     });
   }, []);
 
+  // Rewinds every entry the sheet pushed, so the URL stops naming it and a
+  // reload doesn't open it again.
   const close = useCallback(() => {
-    setStack([]);
+    setStack((prev) => {
+      if (prev.length === 0) return prev;
+      if (history.state?.stackLen) history.go(-prev.length);
+      return [];
+    });
   }, []);
+
+  // For leaving to another page from the sheet: history stays, so Back
+  // returns to the word.
+  const clear = useCallback(() => setStack([]), []);
 
   useEffect(() => {
     const onPop = (ev: PopStateEvent) => {
@@ -52,5 +62,5 @@ export function useModalStack() {
     return () => document.removeEventListener("keydown", onKey);
   }, [stack.length, pop]);
 
-  return { stack, push, pop, close };
+  return { stack, push, pop, close, clear };
 }
