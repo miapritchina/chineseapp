@@ -39,6 +39,8 @@ export function describePage({ hash, top, sentenceMode }: PageInput): string {
       return "Explore";
     case "#/classic":
       return "三字经 Classic";
+    case "#/dao":
+      return "道德经 Dao De Jing";
     case "#/stats":
       return "Stats";
     default:

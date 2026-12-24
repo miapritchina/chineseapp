@@ -12,6 +12,18 @@ Categories: **Added** · **Changed** · **Fixed** · **Deprecated** · **Removed
 ## [Unreleased]
 
 ### Added
+- **道德经 · Dao De Jing page (v170, owner request):** all 81 chapters
+  in the menu (`#/dao`). Each line shows pinyin over every character,
+  one row per character with its classical meanings and the other lines
+  it appears in, then a plain-English translation. The chapter ends
+  with a compact repeat, each Chinese line over the same translation,
+  and James Legge's 1891 version folded below. Characters from your
+  saved words are green; tap any character to open it. Switch to
+  traditional characters with 繁體.
+- **Finished lines (v170, owner request):** mark a line as finished at
+  its end. The header counts finished lines, the chapter picker shows
+  progress, and the page reopens at the chapter you're on. Saved to
+  your account (`user_daodejing_lines`, migration 0019).
 - **Partners game (v169, owner's idea — "coupled words"):** a new tile
   on the home row for words that go together, like 打电话 / 接电话 /
   回电话. You see a real sentence in English and in Chinese with one

@@ -100,6 +100,8 @@ export function activeSurface(s: SurfaceInput): string {
       return "explore";
     case "#/classic":
       return "classic";
+    case "#/dao":
+      return "dao";
     case "#/stats":
       return "stats";
   }

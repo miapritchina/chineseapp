@@ -22,7 +22,7 @@ https://miapritchina.github.io/chineseapp/. Mobile-first; iPhone Safari in
 
 **One React surface** since v109: search, saved-words shelf,
 decomposition tree, SRS review drills, the low-pressure Flashcards flip
-deck (v144), the 三字经 reader, Sentence Studio, and the Explore page
+deck (v144), the 三字经 reader, the 道德经 study page (v170), Sentence Studio, and the Explore page
 (focus-stack browsing of words ↔ characters ↔ components — replaced the
 old Cytoscape network/ components graph pages and the Phonetics list;
 see docs/product/explore-page.md).
@@ -88,6 +88,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   │   ├── DisambiguationCard       Leech-cluster side-by-side compare
 │   │   ├── ExplorePage              Words ↔ chars ↔ components browser (v109)
 │   │   ├── ClassicPage              三字经 reader w/ known-char highlighting
+│   │   ├── DaoPage / DaoRoute       道德经 study page (#/dao): word senses, translation, finished marks (v170)
 │   │   ├── SentenceStudio           Build-a-sentence composer + POS bank
 │   │   ├── AuthButton + SignInModal Email one-time-code auth
 │   ├── hooks/                       Cloud-first hooks; see ARCHITECTURE.md "Cloud-first + local cache pattern"
@@ -98,6 +99,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   │   ├── usePhoneticComponents    Fetches public/phonetic-components.json
 │   │   ├── useMnemonics             Per-word/char user notes
 │   │   ├── useMnemonicSeeds         Fetches public/mnemonic-seeds.json (module-cached)
+│   │   ├── useDaodejing / useDaodejingMarks  道德经 text; finished lines → user_daodejing_lines
 │   │   ├── useSentenceBank          Lazy-fetches public/sentences.json (module-cached)
 │   │   ├── useSentenceDraft         Composer draft → user_sentence_draft
 │   │   ├── useSavedSentences        Saved sentences → user_sentences
@@ -119,6 +121,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │       ├── flashcards.ts            Flashcards deck (due first, then weakest not-due filler)
 │       ├── sentences.ts             Sentence bank index + Context round picker (known-word coverage)
 │       ├── partners.ts              Partners round: gap finder, rival/filler options, noun priority
+│       ├── daodejing.ts             道德经 types, occurrences, progress, resume chapter
 │       ├── learn.ts                 Learn-mode material picker
 │       ├── share.ts                 profile share links (?share=token → live saved set)
 │       ├── analytics.ts             PostHog (personal project) usage events + activeSurface (ADR-0019/0020)
@@ -128,6 +131,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   ├── phonetic-components.json     Top-250 productive sound components
 │   ├── mnemonic-seeds.json          655 story mnemonics, HSK 3.0 lv 1–3 chars (ADR-0018)
 │   ├── sanzijing.json               三字经 (1068 chars) + Giles translation
+│   ├── daodejing.json               道德经: 81 chapters, classical glosses, translations (ADR-0022)
 │   ├── sentences.json               Sentence bank: ~42k Tatoeba sentences cut into words + partner-word pairs (ADR-0021)
 │   ├── favicon.svg                  中 glyph (drawn as shapes)
 │   └── pwa-*.png, apple-touch-icon.png, maskable-icon-*.png
@@ -135,6 +139,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   ├── extract-chinese.mjs          chinese-lexicon → public/data*.json
 │   ├── extract-phonetic-components.mjs Ranks sound components, dumps JSON
 │   ├── build-sentence-bank.mjs      Tatoeba → public/sentences.json (rules in sentence-rules.mjs)
+│   ├── build-daodejing.mjs          scripts/daodejing/*.txt → public/daodejing.json
 │   ├── seed-supabase.mjs            Bulk-loads ~91k words via service role
 │   └── test-*.mjs                   Eleven headless test files (npm test)
 ├── supabase/

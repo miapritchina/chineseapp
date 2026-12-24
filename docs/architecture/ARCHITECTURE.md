@@ -15,7 +15,7 @@ For developer workflow (commit style, version bumps, test rules), see
 **One Chinese-character learning web app**, deployed as static files
 to GitHub Pages with one Supabase project behind it — a single React
 surface under `/chineseapp/` (search, save, decomposition tree, SRS
-review, Explore, Classic, Sentence Studio; Storybook rides along at
+review, Explore, Classic, Dao, Sentence Studio; Storybook rides along at
 `/storybook/`).
 
 One React surface since v109: the Explore page
@@ -49,12 +49,14 @@ connection badges.
 | `public/data-chars.json` | ~10k chars + components + etymology | Static; built via `extract-chinese.mjs` |
 | `public/phonetic-components.json` | Top-250 productive sound components | Static; built via `extract-phonetic-components.mjs` |
 | `public/sanzijing.json` | 三字经 standard edition (178 numbered couplets) + Giles 1900 translation + modern interpretation | Static; curated from Wikisource/ctext (v100–v101) |
+| `public/daodejing.json` | 道德经 (v170, [ADR-0022](../decisions/0022-dao-text-and-translations.md)): 81 chapters of the Wang Bi text in 594 lines with plain English, classical glosses for 802 characters, Legge 1891 | Static; built via `build-daodejing.mjs` from `scripts/daodejing/*.txt`; loaded by `useDaodejing` when the page opens |
 | `public/mnemonic-seeds.json` | 655 story mnemonics for the HSK 3.0 level 1–3 chars — the MAKE IT STICK starter ([ADR-0018](../decisions/0018-pregenerated-mnemonic-seeds.md)); user edits live in `user_mnemonics` | Static; hand-written (v155), loaded by `useMnemonicSeeds` |
 | `public/sentences.json` | Sentence bank (v168, [ADR-0021](../decisions/0021-static-tatoeba-sentence-bank.md)): ~42k Tatoeba sentences (CC BY 2.0 FR) with English, each cut into words — `[tatoeba id, space-separated tokens, English]`. ≤8 easiest sentences per word. Also carries `pairs` (v169): 221 nouns with their partner verbs — `[noun, filler verbs, [[verb, meaning group, sentence indexes], …]]` | Static; built via `build-sentence-bank.mjs` (rules in `sentence-rules.mjs`); lazy-loaded by `useSentenceBank` on first use, never at app start |
 | Supabase `words` table | ~91k words: pinyin, defs, HSK, rank | Static seed via `seed-supabase.mjs`; queried at runtime |
 | Supabase `user_saves`, `user_fsrs_state`, `user_mnemonics`, `user_sentences`, `user_sentence_draft` | User-private state — **the source of truth** | Live; `localStorage` is an offline read-cache only |
 | Supabase `user_review_log` | Append-only grade log (v99) — raw material for future FSRS parameter optimization. Since v104 also records `wordInference` outcomes (prev_card null), and `useWordInference` reads them back so correctly answered inference words stay retired (and misses rest 14 days) across devices. Auto-graded drills also store their raw 0–1 `score` (additive column, migration 0014; null for self-graded rows) | Live; insert from `useReview`, select from `useWordInference` |
 | Supabase `user_classic_progress` | Furthest-read 三字经 couplet (v101) — scroll-tracked bookmark, max(local, remote) merge | Live; `useClassicProgress` |
+| Supabase `user_daodejing_lines` | Finished lines on the 道德经 page (v170), keyed `<chapter>.<line>`; an unmark is a `done = false` row, newer wins | Live; `useDaodejingMarks` |
 | Supabase `user_shares` | Profile share tokens (v110): one stable 12-char token per account; `get_profile_words(token)` resolves to the owner's LIVE saved set (SECURITY DEFINER), so a `?share=` link imports the profile as it is at click time. `words` column = courtesy snapshot for pre-v110 clients (`get_shared_words`) | Live; share flow in `App.tsx`, import in `useAutoImport` |
 | Supabase `bug_reports` | In-app bug reports: free-text `note` + auto-captured `context` JSONB (page, active word/char, version, viewport, UA, timestamp — `lib/bugReport.ts`). Client INSERT-only (anon **and** authenticated — the one anon-writable user table; SELECT owner-only). A GitHub Action (`bug-reports-to-issues.yml`) bridges each row to a **GitHub issue labeled `bug-report`** — the readable/triageable copy — stamping `github_issue`/`synced_at` for idempotency. Triage runbook: [bug-report-triage.md](bug-report-triage.md) | Live; `useBugReport` + `BugReportModal` write; sync → issues |
 
@@ -377,6 +379,7 @@ URL hash routing  ───▶  │   App.tsx      │
                                                   └ DisambiguationCard
                                                   PhoneticsPage
                                                   ClassicPage
+                                                  DaoPage
                                                   SentenceStudio
                                                   ClusterRecall
 ```
@@ -392,7 +395,7 @@ Two patterns coexist:
   defaults to `"sheet"` (EntitySheet); `"tree"` renders the full d3
   `TreeModal`.
 - **Top-level pages** (`#/review`, `#/cards`, `#/explore`, `#/classic`,
-  `#/sentence`, `#/stats`): a plain `hashchange` listener in
+  `#/dao`, `#/sentence`, `#/stats`): a plain `hashchange` listener in
   `App.tsx` toggles a flag. No modal-stack involvement.
 
 The combined recognition card has a launch screen (`ReviewLaunch`)

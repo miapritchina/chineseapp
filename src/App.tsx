@@ -36,6 +36,7 @@ import { flashcardDeck } from "./lib/flashcards";
 import { ComponentTable } from "./components/ComponentTable";
 import { ExplorePage, type ExploreFocus } from "./components/ExplorePage";
 import { ClassicPage } from "./components/ClassicPage";
+import { DaoRoute } from "./components/DaoRoute";
 import {
   ReviewLaunch,
   ALL_FACET_OPTIONS,
@@ -81,7 +82,7 @@ const NEW_WORDS_ROUND = 15;
 // Flashcards whose audio is fetched before the deck is even opened.
 const FLASHCARD_AUDIO_WARM = 3;
 // Build label shown in the hamburger menu + stamped on every bug report.
-const APP_VERSION = "chinese v169";
+const APP_VERSION = "chinese v170";
 
 export function App() {
   const dict = useDictionary();
@@ -104,6 +105,8 @@ export function App() {
   const setShowExplore = useUIStore((s) => s.setShowExplore);
   const showClassic = useUIStore((s) => s.showClassic);
   const setShowClassic = useUIStore((s) => s.setShowClassic);
+  const showDao = useUIStore((s) => s.showDao);
+  const setShowDao = useUIStore((s) => s.setShowDao);
   const showSignIn = useUIStore((s) => s.showSignIn);
   const setShowSignIn = useUIStore((s) => s.setShowSignIn);
   const showBugReport = useUIStore((s) => s.showBugReport);
@@ -480,6 +483,7 @@ export function App() {
       setShowReview(window.location.hash === "#/review");
       setShowExplore(window.location.hash === "#/explore");
       setShowClassic(window.location.hash === "#/classic");
+      setShowDao(window.location.hash === "#/dao");
       setShowStats(window.location.hash === "#/stats");
       setShowCards(window.location.hash === "#/cards");
       if (window.location.hash === "#/sentence") {
@@ -504,7 +508,7 @@ export function App() {
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
-  }, [openFromHash, setShowReview, setShowExplore, setShowClassic, setSearchMode]);
+  }, [openFromHash, setShowReview, setShowExplore, setShowClassic, setShowDao, setSearchMode]);
 
   const playGame = (start: () => void) => {
     start();
@@ -517,6 +521,7 @@ export function App() {
       if (target === "#/review") setShowReview(false);
       if (target === "#/explore") setShowExplore(false);
       if (target === "#/classic") setShowClassic(false);
+      if (target === "#/dao") setShowDao(false);
       if (target === "#/stats") setShowStats(false);
       if (target === "#/cards") setShowCards(false);
     }
@@ -544,9 +549,11 @@ export function App() {
           ? "#/explore"
           : showClassic
             ? "#/classic"
-            : showStats
-              ? "#/stats"
-              : "",
+            : showDao
+              ? "#/dao"
+              : showStats
+                ? "#/stats"
+                : "",
     sentenceMode: searchMode === "sentence",
     gameOpen,
     reviewGame,
@@ -786,6 +793,7 @@ export function App() {
           cardsHref="#/cards"
           exploreHref="#/explore"
           classicHref="#/classic"
+          daoHref="#/dao"
           statsHref="#/stats"
           onShareWords={shareMyWords}
           wordCount={saved.savedList.length}
@@ -1090,6 +1098,14 @@ export function App() {
           onAdvance={classicProgress.advanceTo}
           onOpenChar={openChar}
           onClose={() => closeHashPage("#/classic")}
+        />
+      )}
+
+      {showDao && (
+        <DaoRoute
+          userId={auth.user?.id ?? null}
+          onOpenChar={openChar}
+          onClose={() => closeHashPage("#/dao")}
         />
       )}
 

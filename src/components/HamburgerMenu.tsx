@@ -7,6 +7,7 @@ interface Props {
   cardsHref?: string | null;
   exploreHref?: string | null;
   classicHref?: string | null;
+  daoHref?: string | null;
   statsHref?: string | null;
   onShareWords?: () => void;
   wordCount?: number;
@@ -27,6 +28,7 @@ export function HamburgerMenu({
   cardsHref = null,
   exploreHref,
   classicHref = null,
+  daoHref = null,
   statsHref = null,
   onShareWords,
   wordCount = 0,
@@ -110,6 +112,16 @@ export function HamburgerMenu({
             onClick={() => setOpen(false)}
           >
             <span>三字经 · Classic</span>
+          </a>
+        )}
+        {daoHref && (
+          <a
+            role="menuitem"
+            className="hamburger-item"
+            href={daoHref}
+            onClick={() => setOpen(false)}
+          >
+            <span>道德经 · Dao De Jing</span>
           </a>
         )}
         {statsHref && (

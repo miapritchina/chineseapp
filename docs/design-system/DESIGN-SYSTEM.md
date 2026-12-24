@@ -491,6 +491,10 @@ Retired drill (facet = familyTransfer) — owner saw no value. Component deleted
 
 **What:** A status pill for the long pull-down that reloads the app onto the newest build: "↓ Keep pulling to update" (from 40px of finger travel) → "↑ Release to update" (150px) → "Checking for a new version…". **Where:** Home / Sentence only, never over a sheet or full-screen page. **Classes:** `.pull-refresh` (+ `.is-pulling` / `.is-armed` / `.is-refreshing`). Thresholds in `lib/pullRefresh.ts`.
 
+### 7.22c DaoPage *(v170)*
+
+**What:** 道德经 study page: chapter bar (‹ picker › 繁體), then per line the verse (`.dao-verse`, pinyin in `--accent` over `--hanzi-medium`), one sense row per character (`.dao-senses`), the translation (`.dao-en`) and a round Finished toggle (`.dao-done` + `.dao-check`, `--status-learned` when on); ends with the compact repeat (`.dao-recap`). **Where:** `#/dao`, full-screen. Characters from saved words use `--status-learned` (`.dao-glyph.is-known`), as on ClassicPage.
+
 ### 7.23 AuthButton + SignInModal
 
 **What:** Email one-time-code auth flow (v95; was magic-link). **AuthButton classes:** `.auth-button`, `.auth-loading`, `.auth-menu`, `.auth-dropdown`. **SignInModal classes:** `.popup-root`, `.popup-panel`, `.signin-panel`, `.signin-form`, `.signin-sent`.
