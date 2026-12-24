@@ -6,7 +6,7 @@ Live at https://miapritchina.github.io/chineseapp/.
 
 One React app: search, saved-words shelf, SRS review drills, the
 Explore browser (words ↔ characters ↔ components), a 三字经 reader,
-and a sentence composer.
+a 道德经 study page, and a sentence composer.
 
 ## Stack
 

@@ -22,6 +22,7 @@ describe("activeSurface", () => {
     expect(activeSurface({ ...base, hash: "#/cards" })).toBe("flashcards");
     expect(activeSurface({ ...base, hash: "#/explore" })).toBe("explore");
     expect(activeSurface({ ...base, hash: "#/classic" })).toBe("classic");
+    expect(activeSurface({ ...base, hash: "#/dao" })).toBe("dao");
     expect(activeSurface({ ...base, hash: "#/stats" })).toBe("stats");
   });
 

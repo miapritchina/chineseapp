@@ -31,6 +31,7 @@ number never changes, even if the ADR is superseded.
 | 0019 | [Measure real usage with PostHog before reorganizing practice](0019-measure-usage-before-reorganizing.md) | Accepted |
 | 0020 | [Use PostHog's full free feature set (personal project)](0020-posthog-full-free-feature-set.md) | Accepted |
 | 0021 | [Sentence bank: Tatoeba, cut into words at build time, shipped static](0021-static-tatoeba-sentence-bank.md) | Accepted |
+| 0022 | [Dao page: received text, own glosses, no copyrighted translation](0022-dao-text-and-translations.md) | Accepted |
 
 ## Writing a new ADR
 

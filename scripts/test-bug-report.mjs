@@ -21,6 +21,8 @@ function describePage({ hash, top, sentenceMode }) {
       return "Explore";
     case "#/classic":
       return "三字经 Classic";
+    case "#/dao":
+      return "道德经 Dao De Jing";
     case "#/stats":
       return "Stats";
     default:
@@ -42,6 +44,7 @@ test("full-page routes map to their labels", () => {
     "#/cards": "Flashcards",
     "#/explore": "Explore",
     "#/classic": "三字经 Classic",
+    "#/dao": "道德经 Dao De Jing",
     "#/stats": "Stats",
   };
   for (const [hash, label] of Object.entries(cases)) {

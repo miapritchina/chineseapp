@@ -29,9 +29,11 @@ export interface UIState {
   showReview: boolean;
   showExplore: boolean;
   showClassic: boolean;
+  showDao: boolean;
   setShowReview: (b: boolean) => void;
   setShowExplore: (b: boolean) => void;
   setShowClassic: (b: boolean) => void;
+  setShowDao: (b: boolean) => void;
 
   // Sign-in modal.
   showSignIn: boolean;
@@ -56,9 +58,11 @@ export const useUIStore = create<UIState>((set) => ({
   showReview: typeof window !== "undefined" && window.location.hash === "#/review",
   showExplore: typeof window !== "undefined" && window.location.hash === "#/explore",
   showClassic: typeof window !== "undefined" && window.location.hash === "#/classic",
+  showDao: typeof window !== "undefined" && window.location.hash === "#/dao",
   setShowReview: (b) => set({ showReview: b }),
   setShowExplore: (b) => set({ showExplore: b }),
   setShowClassic: (b) => set({ showClassic: b }),
+  setShowDao: (b) => set({ showDao: b }),
 
   showSignIn: false,
   setShowSignIn: (b) => set({ showSignIn: b }),
