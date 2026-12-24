@@ -88,7 +88,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   │   ├── DisambiguationCard       Leech-cluster side-by-side compare
 │   │   ├── ExplorePage              Words ↔ chars ↔ components browser (v109)
 │   │   ├── ClassicPage              三字经 reader w/ known-char highlighting
-│   │   ├── DaoPage / DaoRoute       道德经 study page (#/dao): word senses, translation, finished marks (v170)
+│   │   ├── DaoPage / DaoRoute       Hatcher's Laozi made interactive (#/dao): meanings, translation, footnotes, marks (v171)
 │   │   ├── SentenceStudio           Build-a-sentence composer + POS bank
 │   │   ├── AuthButton + SignInModal Email one-time-code auth
 │   ├── hooks/                       Cloud-first hooks; see ARCHITECTURE.md "Cloud-first + local cache pattern"
@@ -99,7 +99,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   │   ├── usePhoneticComponents    Fetches public/phonetic-components.json
 │   │   ├── useMnemonics             Per-word/char user notes
 │   │   ├── useMnemonicSeeds         Fetches public/mnemonic-seeds.json (module-cached)
-│   │   ├── useDaodejing / useDaodejingMarks  道德经 text; finished lines → user_daodejing_lines
+│   │   ├── useDaodejing / …Marks / …Book  道德经 text; finished lines → user_daodejing_lines; private PDF text → user_daodejing_book
 │   │   ├── useSentenceBank          Lazy-fetches public/sentences.json (module-cached)
 │   │   ├── useSentenceDraft         Composer draft → user_sentence_draft
 │   │   ├── useSavedSentences        Saved sentences → user_sentences
@@ -121,7 +121,8 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │       ├── flashcards.ts            Flashcards deck (due first, then weakest not-due filler)
 │       ├── sentences.ts             Sentence bank index + Context round picker (known-word coverage)
 │       ├── partners.ts              Partners round: gap finder, rival/filler options, noun priority
-│       ├── daodejing.ts             道德经 types, occurrences, progress, resume chapter
+│       ├── daodejing.ts             道德经 view model, occurrences, progress, resume chapter
+│       ├── hatcher.ts / pdfItems.ts Reads the Laozi PDF the user picks (its text never enters the repo — ADR-0023)
 │       ├── learn.ts                 Learn-mode material picker
 │       ├── share.ts                 profile share links (?share=token → live saved set)
 │       ├── analytics.ts             PostHog (personal project) usage events + activeSurface (ADR-0019/0020)
@@ -131,7 +132,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   ├── phonetic-components.json     Top-250 productive sound components
 │   ├── mnemonic-seeds.json          655 story mnemonics, HSK 3.0 lv 1–3 chars (ADR-0018)
 │   ├── sanzijing.json               三字经 (1068 chars) + Giles translation
-│   ├── daodejing.json               道德经: 81 chapters, classical glosses, translations (ADR-0022)
+│   ├── daodejing.json               道德经: 81 chapters, pinyin, Mathews numbers; no English (ADR-0023)
 │   ├── sentences.json               Sentence bank: ~42k Tatoeba sentences cut into words + partner-word pairs (ADR-0021)
 │   ├── favicon.svg                  中 glyph (drawn as shapes)
 │   └── pwa-*.png, apple-touch-icon.png, maskable-icon-*.png

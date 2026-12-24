@@ -102,3 +102,25 @@ export function pickDrillFontStack(seedKey: string, text: string): string | unde
   }
   return undefined;
 }
+
+// The 道德经 page's own faces: LXGW WenKai TC subsetted to the book's
+// characters in both scripts, and Cormorant Garamond for English and
+// pinyin (tone-marked vowels sit in the latin-ext file).
+export function ensureDaoFonts(base: string) {
+  const styleId = "dao-fonts";
+  if (document.getElementById(styleId)) return;
+  const face = (family: string, file: string, rest = "") =>
+    `@font-face { font-family: "${family}"; src: url("${base}fonts/${file}") format("woff2"); font-display: swap; ${rest} }`;
+  const latin = "unicode-range: U+0000-00FF, U+2000-206F;";
+  const ext = "unicode-range: U+0100-024F, U+0300-036F;";
+  const style = document.createElement("style");
+  style.id = styleId;
+  style.textContent = [
+    face("DaoKai", "dao-kai.woff2"),
+    ...["normal", "italic"].flatMap((s) => [
+      face("DaoSerif", `cormorant-500-${s}.woff2`, `font-style: ${s}; ${latin}`),
+      face("DaoSerif", `cormorant-ext-500-${s}.woff2`, `font-style: ${s}; ${ext}`),
+    ]),
+  ].join("\n");
+  document.head.appendChild(style);
+}
