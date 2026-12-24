@@ -1,6 +1,6 @@
 # ADR-0022 — Dao page: received text, own glosses, no copyrighted translation
 
-**Status:** Accepted · **Date:** 2026-12-24
+**Status:** Superseded by [ADR-0023](0023-dao-book-private-import.md) · **Date:** 2026-12-24
 
 ## Context
 

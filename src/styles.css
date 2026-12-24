@@ -886,62 +886,146 @@ body {
   border-top: 1px solid var(--border);
 }
 
-/* 道德经 Dao page */
-.dao-nav {
-  display: flex;
+/* 道德经 Dao page — a book page: kai characters, serif English, one ink
+   colour, vermillion only for pinyin and the finished seal. */
+.dao-root {
+  --dao-kai: var(--font-hanzi, "DaoKai", "Kaiti SC", "Kaiti TC", serif);
+  --dao-serif: "DaoSerif", Georgia, serif;
+}
+.dao-root .back-btn {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 22px;
+}
+.dao-title {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  max-width: 560px;
-  margin: 0 auto;
-  padding: 8px 18px;
-}
-.dao-nav-btn,
-.dao-script,
-.dao-nav select {
   min-height: 44px;
-  font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-.dao-nav-btn {
-  width: 44px;
-  font-size: var(--heading-1);
-}
-.dao-nav-btn:disabled {
-  opacity: 0.35;
-}
-.dao-nav select {
-  flex: 1;
-  min-width: 0;
-  /* 16px stops iOS zooming the page when the picker opens. */
-  font-size: 16px;
   padding: 0 10px;
+  font-family: var(--dao-kai);
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.dao-title-caret {
+  width: 8px;
+  height: 8px;
+  border: solid var(--accent);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.dao-title[aria-expanded="true"] .dao-title-caret {
+  transform: translateY(2px) rotate(225deg);
 }
 .dao-script {
-  padding: 0 12px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-family: var(--dao-kai);
+  font-size: 20px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
-.dao-script[aria-pressed="true"] {
+.dao-grid-panel {
+  flex: 1;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  overflow-y: auto;
+  padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
+}
+.dao-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+.dao-grid button {
+  position: relative;
+  min-height: 48px;
+  padding: 0;
+  font-family: var(--dao-serif);
+  font-size: 20px;
+  font-variant-numeric: lining-nums;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.dao-grid button[aria-current] {
   color: var(--bg);
-  background: var(--text);
-  border-color: var(--text);
+  background: var(--accent);
+}
+.dao-grid-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+}
+.dao-grid button[aria-current] .dao-grid-bar {
+  background: var(--bg);
+}
+.dao-grid-total {
+  margin: 16px 0 0;
+  font-family: var(--dao-serif);
+  font-size: 18px;
+  font-style: italic;
+  text-align: center;
+  color: var(--muted);
 }
 .dao-body {
   width: 100%;
-  max-width: 560px;
+  max-width: 600px;
   margin: 0 auto;
+  padding-inline: 22px;
+  font-family: var(--dao-serif);
+}
+.dao-body[hidden] {
+  display: none;
+}
+.dao-import {
+  padding: 24px 0 26px;
+  font-size: 19px;
+  line-height: 1.4;
+  border-bottom: 1px solid var(--border);
+}
+.dao-import h2 {
+  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 500;
+  font-style: italic;
+}
+.dao-import p,
+.dao-import ol {
+  margin: 0 0 14px;
+}
+.dao-import p[role="status"] {
+  margin: 0;
+}
+.dao-import ol {
+  padding-left: 22px;
+}
+.dao-import a {
+  color: var(--accent);
 }
 .dao-line {
-  padding: 22px 0;
+  padding: 30px 0 34px;
   border-bottom: 1px solid var(--border);
 }
 .dao-verse {
   display: flex;
   flex-wrap: wrap;
-  row-gap: 8px;
-  margin-bottom: 12px;
+  row-gap: 12px;
+  margin: 0 -4px 22px;
 }
 .dao-verse-piece {
   display: inline-flex;
@@ -951,7 +1035,7 @@ body {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  min-width: 44px;
+  min-width: 48px;
   padding: 0;
   font: inherit;
   color: var(--text);
@@ -962,57 +1046,69 @@ body {
 .dao-glyph:disabled {
   cursor: default;
 }
-.dao-glyph.is-known .dao-hanzi {
-  color: var(--status-learned);
-}
 .dao-pinyin {
-  font-size: 13px;
+  font-size: 17px;
+  font-style: italic;
+  line-height: 1.2;
   color: var(--accent);
 }
 .dao-hanzi {
-  font-family: var(--font-hanzi, inherit);
-  font-size: var(--hanzi-medium);
-  line-height: 1.25;
+  font-family: var(--dao-kai);
+  font-size: 42px;
+  line-height: 1.2;
 }
 .dao-punct {
-  font-size: var(--hanzi-small);
+  font-family: var(--dao-kai);
+  font-size: 24px;
   color: var(--muted);
 }
 .dao-senses {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border);
 }
 .dao-senses li {
   display: grid;
-  grid-template-columns: 52px 1fr;
-  gap: 10px;
+  grid-template-columns: 48px 1fr;
+  gap: 16px;
   align-items: start;
-  padding: 10px 0;
-  border-bottom: 1px dotted var(--border);
-  font-size: var(--body);
-  line-height: 1.4;
+  padding: 9px 0;
+  font-size: 19px;
+  line-height: 1.35;
 }
-.dao-other-reading {
-  margin-top: 3px;
-  color: var(--muted);
+.dao-senses .dao-glyph {
+  min-width: 0;
+}
+.dao-senses .dao-hanzi {
+  font-size: 32px;
+}
+.dao-senses .dao-glyph .dao-pinyin {
+  font-size: 16px;
+}
+.dao-senses li > div {
+  padding-top: 6px;
 }
 .dao-also {
-  font-size: 13px;
   color: var(--muted);
 }
 .dao-also summary {
-  padding: 6px 0 2px;
+  padding: 2px 0 6px;
+  font-size: 16px;
+  font-style: italic;
+  list-style: none;
   cursor: pointer;
+}
+.dao-also summary::-webkit-details-marker {
+  display: none;
 }
 .dao-also button {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
-  padding: 8px 0;
-  font: inherit;
-  font-size: var(--body);
+  min-height: 40px;
+  padding: 6px 0;
+  font-family: var(--dao-kai);
+  font-size: 19px;
   text-align: left;
   color: var(--text);
   background: none;
@@ -1020,87 +1116,131 @@ body {
   cursor: pointer;
 }
 .dao-also-num {
-  min-width: 20px;
+  min-width: 22px;
+  font-family: var(--dao-serif);
   color: var(--muted);
+}
+.dao-also-more {
+  font-size: 16px;
+  font-style: italic;
+}
+.dao-close {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  gap: 16px;
+  align-items: center;
+  margin-top: 18px;
 }
 .dao-en {
-  margin: 14px 0;
-  font-size: 17px;
-  line-height: 1.45;
+  margin: 0;
+  font-size: 24px;
+  font-style: italic;
+  line-height: 1.25;
+  text-wrap: pretty;
 }
 .dao-done {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  font: inherit;
-  font-size: var(--body);
-  color: var(--muted);
   background: none;
   border: 0;
   cursor: pointer;
 }
-.dao-check {
+.dao-seal {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 1.5px solid var(--muted);
-  border-radius: 50%;
-}
-.dao-done[aria-pressed="true"] {
-  color: var(--status-learned);
-}
-.dao-done[aria-pressed="true"] .dao-check {
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
   color: var(--bg);
-  background: var(--status-learned);
-  border-color: var(--status-learned);
+  border: 1.5px solid var(--muted);
+  border-radius: 5px;
 }
-.dao-recap {
-  padding-top: 24px;
+.dao-done[aria-pressed="true"] .dao-seal {
+  background: var(--accent);
+  border-color: var(--accent);
 }
-.dao-recap h2 {
-  margin: 0 0 12px;
-  font-size: var(--heading-1);
-}
-.dao-recap-line {
-  margin-bottom: 12px;
-}
-.dao-recap-zh {
-  font-family: var(--font-hanzi, inherit);
-  font-size: var(--hanzi-small);
-  line-height: 1.35;
-}
-.dao-recap-en {
-  font-size: var(--body);
+.dao-note {
+  margin-top: 18px;
+  padding-left: 16px;
+  font-size: 18px;
   line-height: 1.4;
   color: var(--muted);
+  border-left: 1px solid var(--accent);
 }
-.dao-legge {
-  margin-top: 20px;
-  font-size: var(--body);
-  line-height: 1.45;
+.dao-recap {
+  padding: 40px 0 28px;
 }
-.dao-legge summary {
-  padding: 10px 0;
+.dao-recap-line {
+  margin-bottom: 14px;
+}
+.dao-recap-zh {
+  font-family: var(--dao-kai);
+  font-size: 24px;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+}
+.dao-recap-en {
+  font-size: 18px;
+  line-height: 1.3;
   color: var(--muted);
+}
+.dao-turn {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+}
+.dao-turn button {
+  min-height: 60px;
+  padding: 0;
+  font-family: var(--dao-kai);
+  font-size: 20px;
+  color: var(--text);
+  background: none;
+  border: 0;
   cursor: pointer;
 }
-.dao-legge p {
-  margin: 0 0 10px;
+.dao-foot {
+  padding-top: 14px;
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+.dao-foot summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+.dao-foot p {
+  margin: 0 0 12px;
   white-space: pre-line;
 }
-.dao-next {
-  width: 100%;
-  min-height: 48px;
-  margin-top: 16px;
-  font: inherit;
+.dao-file,
+.dao-text-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 0 18px;
+  font-family: var(--dao-serif);
+  font-size: 18px;
   color: var(--accent);
-  background: var(--surface);
+  background: none;
   border: 1px solid var(--accent);
-  border-radius: 12px;
+  border-radius: 6px;
   cursor: pointer;
+}
+.dao-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.dao-file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .phonetic-tap-feedback.is-correct {
   color: #2e7d32;

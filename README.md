@@ -59,3 +59,6 @@ Unspecified.
   sentence carries its Tatoeba id; the app links to the sentence's page,
   which names its author. The sentences were converted to simplified
   script and cut into words.
+- Dao page fonts: [LXGW WenKai TC](https://github.com/lxgw/LxgwWenkaiTC)
+  (subset) and [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant),
+  both under the [SIL Open Font License 1.1](https://openfontlicense.org/).

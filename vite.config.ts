@@ -41,7 +41,7 @@ export default defineConfig({
         // Precache the app shell only. The two dictionary JSONs are ~3 MB
         // and change on data refreshes — runtime-cached below instead.
         globPatterns: ['**/*.{js,css,html,svg,png}'],
-        globIgnores: ['**/data-chars.json', '**/phonetic-components.json'],
+        globIgnores: ['**/data-chars.json', '**/phonetic-components.json', '**/pdf.min-*.js'],
         // /storybook/ is real files copied into the site AFTER the Vite
         // build — a SPA navigate-fallback to index.html would shadow it.
         // (The network/ + components/ graph pages retired in v109 —

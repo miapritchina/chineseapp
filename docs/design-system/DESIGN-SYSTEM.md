@@ -491,9 +491,9 @@ Retired drill (facet = familyTransfer) — owner saw no value. Component deleted
 
 **What:** A status pill for the long pull-down that reloads the app onto the newest build: "↓ Keep pulling to update" (from 40px of finger travel) → "↑ Release to update" (150px) → "Checking for a new version…". **Where:** Home / Sentence only, never over a sheet or full-screen page. **Classes:** `.pull-refresh` (+ `.is-pulling` / `.is-armed` / `.is-refreshing`). Thresholds in `lib/pullRefresh.ts`.
 
-### 7.22c DaoPage *(v170)*
+### 7.22c DaoPage *(v170, redesigned v171)*
 
-**What:** 道德经 study page: chapter bar (‹ picker › 繁體), then per line the verse (`.dao-verse`, pinyin in `--accent` over `--hanzi-medium`), one sense row per character (`.dao-senses`), the translation (`.dao-en`) and a round Finished toggle (`.dao-done` + `.dao-check`, `--status-learned` when on); ends with the compact repeat (`.dao-recap`). **Where:** `#/dao`, full-screen. Characters from saved words use `--status-learned` (`.dao-glyph.is-known`), as on ClassicPage.
+**What:** 道德经 study page set like a book. The chapter title in the header (`.dao-title`, 第一章) opens a 9 × 9 grid of all 81 (`.dao-grid`, a bar per tile shows finished lines); `.dao-script` toggles 简/繁. Per line: the verse (`.dao-verse`), one row per character with its meaning (`.dao-senses`), the translation in italics (`.dao-en`) with the finished seal (`.dao-done` + `.dao-seal`), and the footnote (`.dao-note`). Ends with the compact repeat (`.dao-recap`) and neighbours (`.dao-turn`). `.dao-import` asks for the PDF until it is imported. **Where:** `#/dao`, full-screen. **Type:** its own faces, loaded by `ensureDaoFonts` only here: `--dao-kai` (LXGW WenKai TC subset; a user-chosen `--font-hanzi` wins) and `--dao-serif` (Cormorant Garamond 500). Sizes are larger than the app scale because Cormorant's x-height is small. **Colour:** characters are always `--text`; `--accent` only for pinyin, seal and links. No saved-word green here (owner request).
 
 ### 7.23 AuthButton + SignInModal
 

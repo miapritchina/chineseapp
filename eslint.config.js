@@ -24,6 +24,7 @@ export default [
         URL: "readonly",
         URLSearchParams: "readonly",
         Blob: "readonly",
+        File: "readonly",
         console: "readonly",
         alert: "readonly",
         confirm: "readonly",

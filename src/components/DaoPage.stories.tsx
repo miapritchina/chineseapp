@@ -1,21 +1,47 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { DaoPage } from "./DaoPage";
-import type { DaoText } from "../lib/daodejing";
+import type { DaoViewChapter } from "../lib/daodejing";
 
-const sample: DaoText = {
-  chapters: [
-    {
-      n: 1,
-      lines: [{ zh: "上善若水。", en: "The highest good is like water." }],
-      legge: ["The highest excellence is like (that of) water."],
-    },
-  ],
-  glosses: {
-    上: { s: "上", r: [["shàng", "above, top; highest, best"]] },
-    善: { s: "善", r: [["shàn", "good; good at; to treat as good"]] },
-    若: { s: "若", r: [["ruò", "like, as if; if; seems"]] },
-    水: { s: "水", r: [["shuǐ", "water"]] },
+const glyph = (char: string, pinyin: string, senses?: string) => ({
+  char,
+  simp: char,
+  pinyin,
+  after: "",
+  senses,
+});
+
+const withBook: DaoViewChapter[] = [
+  {
+    n: 1,
+    lines: [
+      {
+        id: "1.a",
+        en: "Sample translation of the line",
+        note: "A sample footnote.",
+        glyphs: [
+          glyph("上", "shàng", "above, top; highest"),
+          glyph("善", "shàn", "good"),
+          glyph("若", "ruò", "like, as if"),
+          glyph("水", "shuǐ", "water"),
+        ],
+      },
+    ],
   },
+];
+const withoutBook = withBook.map((ch) => ({
+  ...ch,
+  lines: ch.lines.map((l) => ({
+    id: l.id,
+    glyphs: l.glyphs.map((g) => glyph(g.char, g.pinyin)),
+  })),
+}));
+
+const book = {
+  imported: true,
+  signedIn: true,
+  state: "idle" as const,
+  onImport: () => {},
+  onRemove: () => {},
 };
 
 const meta = {
@@ -23,7 +49,8 @@ const meta = {
   component: DaoPage,
   parameters: { layout: "fullscreen" },
   args: {
-    data: sample,
+    chapters: withBook,
+    book,
     marks: new Map(),
     onSetDone: () => {},
     onOpenChar: () => {},
@@ -33,8 +60,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Excerpt: Story = {};
+export const Imported: Story = {};
 export const Finished: Story = {
-  args: { marks: new Map([["1.1", { done: true, updatedAt: 1 }]]) },
+  args: { marks: new Map([["1.a", { done: true, updatedAt: 1 }]]) },
 };
-export const Loading: Story = { args: { data: null } };
+export const BeforeImport: Story = {
+  args: { chapters: withoutBook, book: { ...book, imported: false } },
+};
+export const WrongFile: Story = {
+  args: { chapters: withoutBook, book: { ...book, imported: false, state: "not_the_book" } },
+};
+export const Loading: Story = { args: { chapters: null } };

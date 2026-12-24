@@ -1,70 +1,58 @@
 // Builds public/daodejing.json from the hand-kept sources in
-// scripts/daodejing/: text.txt (received Wang Bi text | plain English),
-// glosses.txt (classical senses per character) and legge.txt (Legge 1891).
-// A reading that differs from a character's first gloss is written in
+// scripts/daodejing/: text.txt (received Wang Bi text), readings.txt
+// (pinyin per character, usual reading first) and mathews.txt (Mathews
+// dictionary number → character, the only way to recover the characters
+// from Hatcher's PDF, whose fonts don't map to Unicode).
+// A reading that differs from a character's usual one is written in
 // parentheses after it in text.txt: 惡(wù).
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { Converter } from "opencc-js";
 
-const src = (f) => new URL(`./daodejing/${f}`, import.meta.url);
+const rows = (f) =>
+  readFileSync(new URL(`./daodejing/${f}`, import.meta.url), "utf-8")
+    .trim()
+    .split("\n");
 const toSimplified = Converter({ from: "t", to: "cn" });
-const VARIANTS = { 闚: "窥", 踈: "疏", 讁: "谪", 燿: "耀" };
+const VARIANTS = { 跡: "迹", 闚: "窥", 踈: "疏", 讁: "谪", 燿: "耀" };
 const HAN = /[㐀-鿿]/;
 
-const glosses = {};
-for (const line of readFileSync(src("glosses.txt"), "utf-8").trim().split("\n")) {
-  const char = line[0];
-  if (glosses[char]) throw new Error(`duplicate gloss: ${char}`);
-  glosses[char] = {
-    s: VARIANTS[char] ?? toSimplified(char),
-    r: line
-      .slice(2)
-      .split(" | ")
-      .map((r) => [r.slice(0, r.indexOf(" ")), r.slice(r.indexOf(" ") + 1)]),
-  };
+const simplified = {};
+const simplify = (char) => (simplified[char] ??= VARIANTS[char] ?? toSimplified(char));
+
+const known = {};
+for (const row of rows("readings.txt")) {
+  const [char, ...pinyin] = row.split(" ");
+  if (known[char]) throw new Error(`duplicate reading: ${char}`);
+  known[char] = pinyin;
 }
 
 const chapters = [];
-const used = new Set();
-for (const row of readFileSync(src("text.txt"), "utf-8").trim().split("\n")) {
+for (const row of rows("text.txt")) {
   if (row.startsWith("# ")) {
     chapters.push({ n: Number(row.slice(2)), lines: [] });
     continue;
   }
-  const [marked, en] = row.split(" | ");
   let zh = "";
   const readings = {};
-  for (const m of marked.matchAll(/(.)(?:\(([^)]+)\))?/gu)) {
-    const [, char, reading] = m;
+  for (const [, char, reading] of row.matchAll(/(.)(?:\(([^)]+)\))?/gu)) {
     if (HAN.test(char)) {
-      const known = glosses[char]?.r.map((r) => r[0]);
-      if (!known) throw new Error(`no gloss: ${char} (chapter ${chapters.at(-1).n})`);
-      if (reading && !known.includes(reading)) throw new Error(`no gloss for ${char} ${reading}`);
-      if (reading && reading !== known[0]) readings[[...zh].length] = reading;
-      used.add(char);
+      if (!known[char]) throw new Error(`no reading: ${char} (chapter ${chapters.at(-1).n})`);
+      if (reading && !known[char].includes(reading)) throw new Error(`unknown: ${char} ${reading}`);
+      if (reading && reading !== known[char][0]) readings[[...zh].length] = reading;
+      simplify(char);
     }
     zh += char;
   }
-  chapters.at(-1).lines.push({ zh, en, ...(Object.keys(readings).length ? { readings } : {}) });
+  chapters.at(-1).lines.push({ zh, ...(Object.keys(readings).length ? { readings } : {}) });
 }
 
-for (const char of Object.keys(glosses)) {
-  if (!used.has(char)) throw new Error(`unused gloss: ${char}`);
-}
-
-if (existsSync(src("legge.txt"))) {
-  let chapter;
-  for (const row of readFileSync(src("legge.txt"), "utf-8").trim().split("\n")) {
-    if (row.startsWith("# ")) {
-      chapter = chapters[Number(row.slice(2)) - 1];
-      chapter.legge = [];
-    } else if (row) chapter.legge.push(row.replaceAll("\\n", "\n"));
-  }
-}
+const pinyin = Object.fromEntries(Object.entries(known).map(([char, all]) => [char, all[0]]));
+const mathews = Object.fromEntries(rows("mathews.txt").map((row) => row.split(" ")));
+Object.values(mathews).forEach(simplify);
 
 writeFileSync(
   new URL("../public/daodejing.json", import.meta.url),
-  JSON.stringify({ chapters, glosses }) + "\n",
+  JSON.stringify({ chapters, pinyin, simplified, mathews }) + "\n",
 );
-console.log(`${chapters.length} chapters, ${used.size} characters`);
+console.log(`${chapters.length} chapters, ${Object.keys(pinyin).length} characters`);
