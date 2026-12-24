@@ -64,7 +64,7 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'hanzi-fonts',
-              expiration: { maxEntries: 8 },
+              expiration: { maxEntries: 16 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

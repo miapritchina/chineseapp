@@ -82,14 +82,14 @@ const NEW_WORDS_ROUND = 15;
 // Flashcards whose audio is fetched before the deck is even opened.
 const FLASHCARD_AUDIO_WARM = 3;
 // Build label shown in the hamburger menu + stamped on every bug report.
-const APP_VERSION = "chinese v171";
+const APP_VERSION = "chinese v172";
 
 export function App() {
   const dict = useDictionary();
   const charsData = useChars();
   const auth = useAuth();
   const saved = useSaved({ userId: auth.user?.id ?? null });
-  const { stack, push, pop, close } = useModalStack();
+  const { stack, push, pop, close, clear } = useModalStack();
 
   const query = useUIStore((s) => s.query);
   const setQuery = useUIStore((s) => s.setQuery);
@@ -407,7 +407,7 @@ export function App() {
   const deepLinkDepsRef = useRef({ ensureCached: dict.ensureCached, push });
   deepLinkDepsRef.current = { ensureCached: dict.ensureCached, push };
   const openFromHash = useRef((entry: ModalEntry) => {
-    history.replaceState(history.state, "", location.pathname + location.search);
+    history.replaceState(null, "", location.pathname + location.search);
     const { ensureCached, push: pushEntry } = deepLinkDepsRef.current;
     if (entry.kind === "word") void ensureCached([entry.key]).then(() => pushEntry(entry));
     else pushEntry(entry);
@@ -1247,7 +1247,7 @@ export function App() {
           onOpenChar={openChar}
           onOpenTree={() => push({ ...top, view: "tree" })}
           onExplore={(kind, key) => {
-            close();
+            clear();
             setExploreFocus({ kind, key });
             window.location.hash = "#/explore";
           }}

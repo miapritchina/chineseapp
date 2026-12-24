@@ -27,6 +27,7 @@ feature broken) · **Medium** (annoying but workarounds exist) ·
 |---|---|---|---|
 | BUG-1 | Medium | Deep links `#/c/<char>` and `#/w/<word>` don't open EntitySheet | v84 QA |
 | BUG-4 | Cosmetic | Hamburger menu dismiss: Escape causes layout shift; outside-click occasionally misses on first tap | v84 QA |
+| BUG-23 | Cosmetic | WeiBei and Ming display fonts lack common simplified characters (开 学 电 视), so one word mixes two typefaces | Owner screenshot of Partners, v171 (font coverage checked) |
 
 > **BUG-1 note:** the routing now appears wired — `App.tsx` parses
 > `location.hash` on cold load (`parseHash` + `openFromHash`) and on
@@ -37,6 +38,8 @@ feature broken) · **Medium** (annoying but workarounds exist) ·
 
 | ID | Severity | Title | Fixed in |
 |---|---|---|---|
+| BUG-25 | High | Dao page crashed on the first visit after updating to v171 | v172 — the service worker served v170's `daodejing.json` (old shape) to the new code; the data URL is now versioned |
+| BUG-24 | Medium | A closed word sheet reopened after a reload | v172 — `useModalStack.close()` cleared the stack but left `#/w/…` in the URL; it now rewinds the history entries |
 | BUG-22 | High | Family sweep game always ended at once with "All caught up" | v165 — since v137 `ReviewPage` built the sweep rows but never added them to the session queue. They now join it like the other synthetic rows; a round is 12 components. Found while investigating BUG-21. |
 | BUG-21 | Medium | Games padded with stray character cards (New words showed "1 / 154", not 150) | v165 — with "Include word characters" on, never-seen characters of saved words were added as recognition cards to EVERY session, including the single-facet games. Now only when recognition is one of the session's drills (`surfacesConstituents`). Reported live by owner. |
 | BUG-20 | Critical | App covered by a "window error / undefined" screen on iPhone after v163 | v164 — the `index.html` diagnostic shim listens for `error` in the capture phase, so every failed resource load (an event with no error and no message) painted the full-screen overlay. v163 added PostHog's six helper scripts; when something on the device blocks them (reproduced by refusing all `posthog.com` requests, as a content blocker does) each one covered the app. Opaque events (no error/message, or a third-party "Script error.") no longer paint; they are listed only in the "app did not mount" dump, and `main.tsx` logs them as `opaque_error_event`. Reported live by owner. |
