@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import LZString from "lz-string";
 import { supabase } from "../lib/supabase";
-import { parseHatcher, type HatcherBook } from "../lib/hatcher";
-import { readPdfItems } from "../lib/pdfItems";
+import type { HatcherBook } from "../lib/daodejing";
 import { useReconcileTriggers } from "./useReconcileTriggers";
 
-// The user's private copy of Hatcher's Laozi. Supabase
-// (`user_daodejing_book`) is the source of truth, localStorage an offline
-// read-cache tied to the account it came from.
+// The user's private copy of Hatcher's Laozi, put in `user_daodejing_book`
+// by the one-off "Import Laozi" workflow. Read-only here; localStorage is
+// an offline read-cache tied to the account it came from.
 
 const TABLE = "user_daodejing_book";
 const KEY = "chinese.daodejingBook.v1";
@@ -38,11 +37,8 @@ function saveLocal(stored: Stored | null) {
   }
 }
 
-export type ImportState = "idle" | "working" | "not_the_book" | "failed";
-
 export function useDaodejingBook(userId: string | null) {
   const [stored, setStored] = useState<Stored | null>(() => loadLocal(userId));
-  const [state, setState] = useState<ImportState>("idle");
 
   useEffect(() => setStored(loadLocal(userId)), [userId]);
 
@@ -80,47 +76,5 @@ export function useDaodejingBook(userId: string | null) {
 
   useReconcileTriggers(userId, reconcile);
 
-  const importPdf = useCallback(
-    async (file: File) => {
-      if (!userId) return;
-      setState("working");
-      try {
-        const book = parseHatcher(await readPdfItems(file));
-        if (!book) {
-          setState("not_the_book");
-          return;
-        }
-        const { data, error } = await supabase
-          .from(TABLE)
-          .upsert(
-            { user_id: userId, book, updated_at: new Date().toISOString() },
-            { onConflict: "user_id" },
-          )
-          .select("updated_at")
-          .single();
-        if (error) throw error;
-        const next = { userId, updatedAt: data.updated_at as string, book };
-        saveLocal(next);
-        setStored(next);
-        setState("idle");
-      } catch (err) {
-        console.warn("Laozi PDF import failed:", err);
-        setState("failed");
-      }
-    },
-    [userId],
-  );
-
-  const removeBook = useCallback(async () => {
-    if (!userId) return;
-    const { error } = await supabase.from(TABLE).delete().eq("user_id", userId);
-    if (error) {
-      console.warn(`${TABLE} delete failed:`, error);
-      return;
-    }
-    saveLocal(null);
-    setStored(null);
-  }, [userId]);
-
-  return { book: stored?.book ?? null, state, importPdf, removeBook };
+  return stored?.book ?? null;
 }

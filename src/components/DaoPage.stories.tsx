@@ -36,21 +36,12 @@ const withoutBook = withBook.map((ch) => ({
   })),
 }));
 
-const book = {
-  imported: true,
-  signedIn: true,
-  state: "idle" as const,
-  onImport: () => {},
-  onRemove: () => {},
-};
-
 const meta = {
   title: "Pages/DaoPage",
   component: DaoPage,
   parameters: { layout: "fullscreen" },
   args: {
     chapters: withBook,
-    book,
     marks: new Map(),
     onSetDone: () => {},
     onOpenChar: () => {},
@@ -64,10 +55,5 @@ export const Imported: Story = {};
 export const Finished: Story = {
   args: { marks: new Map([["1.a", { done: true, updatedAt: 1 }]]) },
 };
-export const BeforeImport: Story = {
-  args: { chapters: withoutBook, book: { ...book, imported: false } },
-};
-export const WrongFile: Story = {
-  args: { chapters: withoutBook, book: { ...book, imported: false, state: "not_the_book" } },
-};
+export const WithoutEnglish: Story = { args: { chapters: withoutBook } };
 export const Loading: Story = { args: { chapters: null } };

@@ -122,7 +122,6 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │       ├── sentences.ts             Sentence bank index + Context round picker (known-word coverage)
 │       ├── partners.ts              Partners round: gap finder, rival/filler options, noun priority
 │       ├── daodejing.ts             道德经 view model, occurrences, progress, resume chapter
-│       ├── hatcher.ts / pdfItems.ts Reads the Laozi PDF the user picks (its text never enters the repo — ADR-0023)
 │       ├── learn.ts                 Learn-mode material picker
 │       ├── share.ts                 profile share links (?share=token → live saved set)
 │       ├── analytics.ts             PostHog (personal project) usage events + activeSurface (ADR-0019/0020)
@@ -141,8 +140,9 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   ├── extract-phonetic-components.mjs Ranks sound components, dumps JSON
 │   ├── build-sentence-bank.mjs      Tatoeba → public/sentences.json (rules in sentence-rules.mjs)
 │   ├── build-daodejing.mjs          scripts/daodejing/*.txt → public/daodejing.json
+│   ├── import-laozi.mjs             One-off: Laozi PDF → owner's private row, via the "Import Laozi" workflow (ADR-0023)
 │   ├── seed-supabase.mjs            Bulk-loads ~91k words via service role
-│   └── test-*.mjs                   Eleven headless test files (npm test)
+│   └── test-*.mjs                   Seventeen headless test files (npm test)
 ├── supabase/
 │   └── migrations/                  Idempotent additive migrations
 ├── package.json                     react, d3, ts-fsrs, supabase-js, lz-string

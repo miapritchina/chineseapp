@@ -9,8 +9,8 @@ import {
   resumeChapter,
   type DaoMark,
   type DaoText,
+  type HatcherBook,
 } from "../lib/daodejing";
-import type { HatcherBook } from "../lib/hatcher";
 import { DaoPage } from "./DaoPage";
 
 const TEXT: DaoText = {
@@ -55,9 +55,8 @@ const own = ownChapters(TEXT);
 const imported = bookChapters(TEXT, BOOK);
 const mark = (done: boolean, updatedAt: number): DaoMark => ({ done, updatedAt });
 
-function renderPage({ marks = new Map<string, DaoMark>(), withBook = true, signedIn = true } = {}) {
+function renderPage({ marks = new Map<string, DaoMark>(), withBook = true } = {}) {
   const onSetDone = vi.fn();
-  const onImport = vi.fn();
   render(
     <AppStateProvider {...providerProps}>
       <DaoPage
@@ -66,11 +65,10 @@ function renderPage({ marks = new Map<string, DaoMark>(), withBook = true, signe
         onSetDone={onSetDone}
         onOpenChar={vi.fn()}
         onClose={vi.fn()}
-        book={{ imported: withBook, signedIn, state: "idle", onImport, onRemove: vi.fn() }}
       />
     </AppStateProvider>,
   );
-  return { onSetDone, onImport };
+  return { onSetDone };
 }
 
 beforeEach(() => localStorage.clear());
@@ -82,7 +80,6 @@ describe("DaoPage", () => {
       expect(screen.queryByText(senses)).not.toBeNull();
     }
     expect(screen.queryByText("A note.")).not.toBeNull();
-    expect(screen.queryByText("Choose the PDF")).toBeNull();
   });
 
   it("repeats the chapter at the end, each line over the same translation", () => {
@@ -93,18 +90,11 @@ describe("DaoPage", () => {
     expect(screen.getAllByText("All evil.")).toHaveLength(2);
   });
 
-  it("without the book shows only Chinese and asks for the PDF", () => {
-    const { onImport } = renderPage({ withBook: false });
+  it("without the book shows only the Chinese", () => {
+    renderPage({ withBook: false });
+    expect(screen.queryAllByText("万").length).toBeGreaterThan(0);
     expect(screen.queryByRole("region", { name: "The whole chapter" })).toBeNull();
-    const file = new File(["x"], "Laozi.pdf", { type: "application/pdf" });
-    fireEvent.change(screen.getByLabelText("Choose the PDF"), { target: { files: [file] } });
-    expect(onImport).toHaveBeenCalledWith(file);
-  });
-
-  it("asks for sign-in before the import", () => {
-    renderPage({ withBook: false, signedIn: false });
-    expect(screen.queryByLabelText("Choose the PDF")).toBeNull();
-    expect(screen.queryByText(/Sign in first/)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark as finished" })).toBeNull();
   });
 
   it("marks and unmarks a line", () => {

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageHeader } from "./ui/PageHeader";
 import { useCharsCtx } from "../state/contexts";
-import type { ImportState } from "../hooks/useDaodejingBook";
 import {
   buildOccurrences,
   chapterNumeral,
@@ -22,25 +21,10 @@ interface Props {
   onSetDone: (lineId: string, done: boolean) => void;
   onOpenChar: (char: string) => void;
   onClose: () => void;
-  book: {
-    imported: boolean;
-    signedIn: boolean;
-    state: ImportState;
-    onImport: (file: File) => void;
-    onRemove: () => void;
-  };
 }
 
 const SCRIPT_KEY = "chinese.daodejingScript";
 const ALSO_IN_LIMIT = 8;
-const HATCHER_PDF = "https://www.onlineclarity.co.uk/wp-content/uploads/2023/02/Laozi-X-1a.pdf";
-
-const IMPORT_MESSAGE: Record<ImportState, string> = {
-  idle: "",
-  working: "",
-  not_the_book: "That file isn’t Hatcher’s Laozi PDF. Download it with the link and try again.",
-  failed: "The import didn’t go through. Check your connection and try again.",
-};
 
 function loadTraditional(): boolean {
   try {
@@ -54,7 +38,7 @@ function loadTraditional(): boolean {
 // characters → his meaning for each → his translation → a finished mark →
 // his footnote; the chapter then repeats compactly, line over translation.
 // The chapter title opens the 9 × 9 grid of all 81.
-export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose, book }: Props) {
+export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose }: Props) {
   const { chars } = useCharsCtx();
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
@@ -185,43 +169,7 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
     );
   };
 
-  const importCard = (
-    <section className="dao-import" aria-label="Add the English">
-      <h2>Add the English</h2>
-      <p>
-        The word meanings, translation and footnotes come from Bradford Hatcher’s PDF. It is under
-        copyright, so it loads from your own copy, for you only.
-      </p>
-      <ol>
-        <li>
-          <a href={HATCHER_PDF} target="_blank" rel="noreferrer">
-            Open the PDF
-          </a>{" "}
-          and save it to Files.
-        </li>
-        <li>Come back here and choose it.</li>
-      </ol>
-      {book.signedIn ? (
-        <label className="dao-file">
-          {book.state === "working" ? "Reading the PDF…" : "Choose the PDF"}
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            disabled={book.state === "working"}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) book.onImport(file);
-            }}
-          />
-        </label>
-      ) : (
-        <p>Sign in first, so it can be saved to your account.</p>
-      )}
-      <p role="status">{IMPORT_MESSAGE[book.state]}</p>
-    </section>
-  );
-
+  const hasEnglish = !!chapter?.lines[0].en;
   const total = chapters?.reduce((sum, ch) => sum + ch.lines.length, 0) ?? 0;
   const finished = chapters?.reduce((sum, ch) => sum + doneCount(ch, marks), 0) ?? 0;
 
@@ -285,10 +233,9 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
         {!chapters && !error && <div className="empty-state">Loading the Dao De Jing…</div>}
         {chapters && chapter && (
           <>
-            {!book.imported && importCard}
             {chapter.lines.map(renderLine)}
 
-            {book.imported && (
+            {hasEnglish && (
               <section className="dao-recap" aria-label="The whole chapter">
                 {chapter.lines.map((line) => (
                   <div className="dao-recap-line" key={line.id}>
@@ -316,7 +263,7 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
               )}
             </nav>
 
-            {book.imported && (
+            {hasEnglish && (
               <footer className="dao-foot">
                 <details>
                   <summary>How to read the word list</summary>
@@ -325,13 +272,7 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
                     ways to read the grammar. Words in parentheses are optional. ^ and v mean the
                     English order flips: the word moves up or down.
                   </p>
-                  <p>
-                    All the English here is Bradford Hatcher’s, from your copy of his PDF, and only
-                    you can see it.
-                  </p>
-                  <button type="button" className="dao-text-btn" onClick={book.onRemove}>
-                    Remove it from my account
-                  </button>
+                  <p>All the English here is Bradford Hatcher’s, visible only to you.</p>
                 </details>
               </footer>
             )}
