@@ -19,10 +19,11 @@ Categories: **Added** · **Changed** · **Fixed** · **Deprecated** · **Removed
   his footnote. The chapter ends with a compact repeat, each Chinese line
   over the same translation. Tap a character to open it, or see the other
   lines it appears in; 简/繁 switches the script.
-- **Import from your own PDF (v171):** the book is under copyright, so its
-  English loads from the PDF you choose on the page. It is read on your
-  device and saved only to your account (`user_daodejing_book`, migration
-  0020), then works offline.
+- **The book's text, imported once (v173, owner request):** the PDF is
+  under copyright, so its text is not in the app or the repo. A one-off
+  job puts it in the owner's account (`user_daodejing_book`, migration
+  0020), and it then works offline. The upload and PDF reader that v171
+  had on the page are gone.
 - **Finished lines (v170, owner request):** mark a line as finished at
   its end. The chapter grid shows progress and the page reopens at the
   chapter you're on. Saved to your account (`user_daodejing_lines`,

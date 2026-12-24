@@ -1,26 +1,7 @@
 // Reads Bradford Hatcher's "Laozi, Word by Word" out of the positioned
-// text of its PDF. The PDF is set in fixed columns, so a word's column is
-// decided by its x coordinate. The text stays with the user who imported
-// it (ADR-0022): nothing from the book belongs in this repository.
-
-export interface PdfItem {
-  x: number;
-  y: number;
-  str: string;
-}
-
-export type HatcherWord = [number: string, pinyin: string, senses: string];
-
-export interface HatcherLine {
-  tag: string;
-  en: string;
-  note?: string;
-  words: HatcherWord[];
-}
-
-export interface HatcherBook {
-  chapters: Array<{ n: number; lines: HatcherLine[] }>;
-}
+// text of its PDF ({x, y, str} per page). The PDF is set in fixed columns,
+// so a word's column is decided by its x coordinate. Used only by
+// import-laozi.mjs; the book's text never belongs in this repo (ADR-0023).
 
 const TEXT_X = 60;
 const NUMBER_X = 95;
@@ -30,13 +11,9 @@ const PHRASE_X = 350;
 const FOOTER_Y = 50;
 const MARGIN_NOTE_X = 200;
 
-interface Row {
-  items: PdfItem[];
-}
-
-function toRows(items: PdfItem[]): Row[] {
+function toRows(items) {
   const sorted = items.filter((i) => i.str.trim()).sort((a, b) => b.y - a.y);
-  const rows: Row[] = [];
+  const rows = [];
   let lastY = Infinity;
   for (const item of sorted) {
     if (lastY - item.y > 3) rows.push({ items: [] });
@@ -47,14 +24,14 @@ function toRows(items: PdfItem[]): Row[] {
   return rows;
 }
 
-const textIn = (row: Row, from: number, to: number) =>
+const textIn = (row, from, to) =>
   row.items
     .filter((i) => i.x >= from && i.x < to)
     .map((i) => i.str.trim())
     .join(" ")
     .trim();
 
-const TONES: Record<string, string> = {
+const TONES = {
   a: "āáǎà",
   e: "ēéěè",
   i: "īíǐì",
@@ -63,7 +40,7 @@ const TONES: Record<string, string> = {
   ü: "ǖǘǚǜ",
 };
 
-export function numberedToPinyin(s: string): string {
+export function numberedToPinyin(s) {
   const m = /^([a-zü]+)([1-5])$/.exec(s);
   if (!m) return s;
   const [, base, digit] = m;
@@ -77,13 +54,11 @@ export function numberedToPinyin(s: string): string {
   return at < 0 ? base : base.slice(0, at) + TONES[base[at]][tone - 1] + base.slice(at + 1);
 }
 
-type Translation = Map<string, string>;
-
-function readTranslation(pages: PdfItem[][]): Translation {
-  const out: Translation = new Map();
+function readTranslation(pages) {
+  const out = new Map();
   let chapter = 0;
   let key = "";
-  const open = (tag: string) => {
+  const open = (tag) => {
     key = `${chapter}${tag}`;
     // Chapter 20 runs past z: its last two lines are both tagged "*".
     if (out.has(key)) key += tag;
@@ -106,8 +81,8 @@ function readTranslation(pages: PdfItem[][]): Translation {
   return out;
 }
 
-function readFootnotes(pages: PdfItem[][]): Map<string, string> {
-  const out = new Map<string, string>();
+function readFootnotes(pages) {
+  const out = new Map();
   let key = "";
   for (const page of pages) {
     for (const row of toRows(page.filter((i) => i.y > FOOTER_Y))) {
@@ -128,8 +103,8 @@ function readFootnotes(pages: PdfItem[][]): Map<string, string> {
 
 const LABELLED = /^(?:(\d\d) ?([a-z*]{1,2}) )?([a-zü]+[1-5]?)$/;
 
-export function parseHatcher(pages: PdfItem[][]): HatcherBook | null {
-  const startsWith = (re: RegExp, from = 0) =>
+export function parseHatcher(pages) {
+  const startsWith = (re, from = 0) =>
     pages.findIndex(
       (p, i) =>
         i >= from &&
@@ -153,8 +128,8 @@ export function parseHatcher(pages: PdfItem[][]): HatcherBook | null {
   const translation = readTranslation(pages.slice(translationAt, notesAt));
   const notes = readFootnotes(pages.slice(notesAt, matrixIntroAt));
 
-  const chapters: HatcherBook["chapters"] = [];
-  let line: HatcherLine | null = null;
+  const chapters = [];
+  let line = null;
   for (const page of pages.slice(matrixAt, matrixEnd)) {
     for (const row of toRows(page)) {
       const label = LABELLED.exec(textIn(row, 0, 86));

@@ -16,7 +16,7 @@ interface Props {
 export function DaoRoute({ userId, onOpenChar, onClose }: Props) {
   const { data, error } = useDaodejing();
   const { marks, setDone } = useDaodejingMarks(userId);
-  const { book, state, importPdf, removeBook } = useDaodejingBook(userId);
+  const book = useDaodejingBook(userId);
 
   useEffect(() => ensureDaoFonts(import.meta.env.BASE_URL), []);
 
@@ -33,13 +33,6 @@ export function DaoRoute({ userId, onOpenChar, onClose }: Props) {
       onSetDone={setDone}
       onOpenChar={onOpenChar}
       onClose={onClose}
-      book={{
-        imported: !!book,
-        signedIn: !!userId,
-        state,
-        onImport: (file) => void importPdf(file),
-        onRemove: () => void removeBook(),
-      }}
     />
   );
 }

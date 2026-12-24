@@ -1,5 +1,3 @@
-import type { HatcherBook } from "./hatcher";
-
 export interface DaoText {
   chapters: Array<{
     n: number;
@@ -10,6 +8,20 @@ export interface DaoText {
   pinyin: Record<string, string>;
   simplified: Record<string, string>;
   mathews: Record<string, string>; // Mathews dictionary number → character
+}
+
+// One user's private copy of Hatcher's Laozi (user_daodejing_book), written
+// by scripts/import-laozi.mjs.
+export interface HatcherBook {
+  chapters: Array<{
+    n: number;
+    lines: Array<{
+      tag: string;
+      en: string;
+      note?: string;
+      words: Array<[mathews: string, pinyin: string, senses: string]>;
+    }>;
+  }>;
 }
 
 export interface DaoMark {

@@ -1,0 +1,28 @@
+name: Import Laozi
+
+# One-off, run by hand: reads Hatcher's Laozi PDF from its public address
+# and stores the text in the owner's private Supabase row for the #/dao
+# page. The text is never committed or printed (ADR-0023). Uses the same
+# `supabaseapi` token as Setup Supabase.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - run: npm ci
+      - run: node scripts/import-laozi.mjs
+        env:
+          SUPABASE_PAT: ${{ secrets.supabaseapi }}
+          PROJECT_REF: oigbbgtzzqiceetasayy

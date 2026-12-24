@@ -993,31 +993,6 @@ body {
 .dao-body[hidden] {
   display: none;
 }
-.dao-import {
-  padding: 24px 0 26px;
-  font-size: 19px;
-  line-height: 1.4;
-  border-bottom: 1px solid var(--border);
-}
-.dao-import h2 {
-  margin: 0 0 6px;
-  font-size: 28px;
-  font-weight: 500;
-  font-style: italic;
-}
-.dao-import p,
-.dao-import ol {
-  margin: 0 0 14px;
-}
-.dao-import p[role="status"] {
-  margin: 0;
-}
-.dao-import ol {
-  padding-left: 22px;
-}
-.dao-import a {
-  color: var(--accent);
-}
 .dao-line {
   padding: 30px 0 34px;
   border-bottom: 1px solid var(--border);
@@ -1217,31 +1192,6 @@ body {
 .dao-foot p {
   margin: 0 0 12px;
   white-space: pre-line;
-}
-.dao-file,
-.dao-text-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-bottom: 12px;
-  padding: 0 18px;
-  font-family: var(--dao-serif);
-  font-size: 18px;
-  color: var(--accent);
-  background: none;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.dao-file input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.dao-file:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 .phonetic-tap-feedback.is-correct {
   color: #2e7d32;
