@@ -1,12 +1,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 // Consolidates the two near-identical HanziWriter mounts that were
-// inlined in EntitySheet (animate mode) and ProductionCard (trace-quiz
+// inlined in the word page (animate mode) and ProductionCard (trace-quiz
 // mode). HanziWriter is a global script tag — when it's absent or the
 // per-char data fails to load, animate mode paints a plain-text
 // fallback and quiz mode reports via onError.
 //
-// Shared scaffolding: clear the container, read --text / --border via
+// Shared scaffolding: clear the container, read --ink / --line via
 // getComputedStyle, create the writer, and clean up on unmount
 // (cancelQuiz for quiz, null-out for animate). Re-runs only when `char`
 // changes — the single effect keyed on `char` is also the StrictMode
@@ -31,7 +31,6 @@ interface Props {
   maxSize?: number;
   padding?: number;
   className?: string;
-  fallbackClassName?: string;
   ariaLabel?: string;
   onMistake?: (totalMistakes: number, strokeNum: number) => void;
   onComplete?: (totalMistakes: number) => void;
@@ -43,18 +42,7 @@ function cssVar(name: string, fallback: string): string {
 }
 
 export const HanziGlyph = forwardRef<HanziGlyphHandle, Props>(function HanziGlyph(
-  {
-    char,
-    mode,
-    maxSize = 220,
-    padding = 4,
-    className,
-    fallbackClassName = "sheet-glyph-fallback",
-    ariaLabel,
-    onMistake,
-    onComplete,
-    onError,
-  },
+  { char, mode, maxSize = 220, padding = 4, className, ariaLabel, onMistake, onComplete, onError },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -72,10 +60,12 @@ export const HanziGlyph = forwardRef<HanziGlyphHandle, Props>(function HanziGlyp
     const HW = (window as unknown as { HanziWriter?: { create?: (...a: unknown[]) => HWInstance } })
       .HanziWriter;
 
+    const size = Math.min(maxSize, el.clientWidth || maxSize);
     const paintFallback = () => {
       el.innerHTML = "";
       const fb = document.createElement("div");
-      fb.className = fallbackClassName;
+      fb.className = "zh";
+      fb.style.setProperty("--s", String(size));
       fb.textContent = char;
       el.appendChild(fb);
     };
@@ -86,9 +76,8 @@ export const HanziGlyph = forwardRef<HanziGlyphHandle, Props>(function HanziGlyp
       return;
     }
 
-    const size = Math.min(maxSize, el.clientWidth || maxSize);
-    const strokeColor = cssVar("--text", "#222");
-    const outlineColor = cssVar("--border", "#ddd");
+    const strokeColor = cssVar("--ink", "#222");
+    const outlineColor = cssVar("--line", "#ddd");
     let writer: HWInstance | null = null;
     try {
       if (mode === "animate") {
@@ -146,7 +135,7 @@ export const HanziGlyph = forwardRef<HanziGlyphHandle, Props>(function HanziGlyp
     // onMistake/onComplete/onError are intentionally excluded — the
     // writer is mounted per `char`, not per callback identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [char, mode, maxSize, padding, fallbackClassName]);
+  }, [char, mode, maxSize, padding]);
 
   return <div ref={containerRef} className={className} aria-label={ariaLabel} />;
 });

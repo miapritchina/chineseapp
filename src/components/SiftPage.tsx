@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import type { PhoneticComponent } from "../hooks/usePhoneticComponents";
 import { useCharsCtx, useDictCtx } from "../state/contexts";
-import { autoSpeak, prefetchSpeech, speak, stopSpeech } from "../lib/speech";
-import { hanziScaleStyle } from "../lib/hanzi";
+import { autoSpeak, prefetchSpeech, stopSpeech } from "../lib/speech";
+import { fitSize } from "../lib/hanzi";
 import { useResolvedDefs } from "../hooks/useResolvedDefs";
+import { DRILL_HELP } from "../lib/drillHelp";
 import { DrillShell } from "./ui/DrillShell";
 import { EmptyState } from "./ui/EmptyState";
-import { PageHeader } from "./ui/PageHeader";
-import { LearnCard } from "./LearnCard";
+import { Gloss } from "./ui/Gloss";
+import { SpeakButton } from "./ui/SpeakButton";
+import { Entity } from "./Entity";
+import { LearnActions, LearnCard } from "./LearnCard";
 
 // Words whose audio is warmed ahead of the card on screen (v154).
 const AUDIO_LOOKAHEAD = 5;
@@ -30,11 +34,8 @@ interface Props {
   onLessonDone?: (word: string) => void;
   // Counts toward the daily goal (v137) — one per decided card.
   onCardDone?: () => void;
-  onOpenEntity?: (key: string) => void;
-  // Open the full d3 decomposition tree for a character (lesson view).
-  onOpenTree?: (char: string) => void;
-  // Explore-from-here on the lesson card (v130): ends the session.
-  onExplore?: (kind: "word" | "char", key: string) => void;
+  onOpenEntity: (key: string) => void;
+  phonetics: Map<string, PhoneticComponent>;
   // Flow mode (v114): called when the deck is exhausted, instead of
   // showing the end state — the parent advances to the next stage.
   onComplete?: () => void;
@@ -53,8 +54,7 @@ export function SiftPage({
   onLessonDone,
   onCardDone,
   onOpenEntity,
-  onOpenTree,
-  onExplore,
+  phonetics,
   onComplete,
 }: Props) {
   const { chars } = useCharsCtx();
@@ -62,7 +62,7 @@ export function SiftPage({
   const [index, setIndex] = useState(0);
   // A left-swiped word's lesson, shown before the next sift card.
   const [lesson, setLesson] = useState<string | null>(null);
-  // Brief exit-direction flash so a swipe feels acknowledged.
+  // The choice, lit up for a moment before the next card.
   const [flash, setFlash] = useState<"know" | "keep" | null>(null);
   const decidedRef = useRef(false);
 
@@ -82,9 +82,7 @@ export function SiftPage({
 
   const word = current ? findWord(current) : null;
   const cd = current ? chars?.[current] : undefined;
-  const pinyin = word?.pinyin ?? cd?.pinyin ?? "";
   const defs = useResolvedDefs(word?.definitions ?? cd?.definitions ?? []);
-  const gloss = defs.slice(0, 3).join("; ");
 
   const decide = (verdict: "know" | "keep") => {
     if (!current || decidedRef.current) return;
@@ -128,22 +126,21 @@ export function SiftPage({
   if (lesson) {
     return (
       <DrillShell
-        tag="Learn"
+        key={`lesson-${lesson}`}
+        label="Learn"
         onClose={onClose}
-        progressIndex={Math.min(index + 1, words.length)}
-        total={words.length}
         onSkip={() => setLesson(null)}
+        actions={<LearnActions word={lesson} />}
       >
         <LearnCard
           word={lesson}
-          continueLabel={current ? "Got it · keep sifting" : "Got it · finish"}
+          phonetics={phonetics}
+          continueLabel={current ? "Back to Sift" : "Finish"}
           onContinue={() => {
             onLessonDone?.(lesson);
             setLesson(null);
           }}
-          onOpenEntity={(key) => onOpenEntity?.(key)}
-          onOpenTree={onOpenTree}
-          onExplore={onExplore}
+          onOpenEntity={onOpenEntity}
         />
       </DrillShell>
     );
@@ -151,68 +148,45 @@ export function SiftPage({
 
   if (!current) {
     return (
-      <div className="review-root">
-        <PageHeader onBack={onClose} tag="Sift" progress="" />
+      <DrillShell label="Sift" onClose={onClose}>
         <EmptyState
-          variant="review"
           title="Sifted through."
-          hint="Right-swiped words are done for today everywhere except Writing; left-swiped ones stay in the drills."
+          hint="The words you know are done for today, except for writing. The rest stay in the drills."
         />
-      </div>
+      </DrillShell>
     );
   }
 
   return (
     <DrillShell
-      tag="Sift"
+      label="Sift"
       onClose={onClose}
-      progressIndex={index + 1}
-      total={words.length}
       onSkip={() => setIndex((i) => i + 1)}
+      help={DRILL_HELP.sift}
+      actions={<SpeakButton text={current} />}
     >
-      <div
-        className={`sift-card${flash ? ` is-${flash}` : ""}`}
-        key={current}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-      >
-        <div className="phonetic-tap-prompt">Swipe → know it · ← practice</div>
-        <span
-          className={`sift-hanzi${onOpenEntity ? " is-explorable" : ""}`}
-          style={hanziScaleStyle(current)}
-          onClick={onOpenEntity ? () => onOpenEntity(current) : undefined}
-          role="button"
-          tabIndex={0}
-        >
-          {current}
-        </span>
-        <div className="review-pinyin review-pinyin-lg">{pinyin}</div>
-        <div className="review-gloss">{gloss || "(no dictionary entry)"}</div>
-        <button
-          type="button"
-          className="review-tap-replay"
-          onClick={(e) => {
-            e.stopPropagation();
-            speak(current);
-          }}
-        >
-          🔊 replay
-        </button>
-        <div className="sift-actions">
-          <button
-            type="button"
-            className="review-btn review-btn-again"
-            onClick={() => decide("keep")}
-          >
-            ✗ Practice
-          </button>
-          <button
-            type="button"
-            className="review-btn review-btn-good"
-            onClick={() => decide("know")}
-          >
-            ✓ Know it
-          </button>
+      <div className="card" key={current} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <Entity itemKey={current} size={fitSize(current, 300)} onTap={onOpenEntity} />
+        <div className="after">
+          <Gloss defs={defs} />
+        </div>
+        <div className="page-foot">
+          <div className={`grades is-two${flash ? " has-pick" : ""}`}>
+            <button
+              type="button"
+              className={`btn red${flash === "keep" ? " is-picked" : ""}`}
+              onClick={() => decide("keep")}
+            >
+              Practice
+            </button>
+            <button
+              type="button"
+              className={`btn green${flash === "know" ? " is-picked" : ""}`}
+              onClick={() => decide("know")}
+            >
+              Know it
+            </button>
+          </div>
         </div>
       </div>
     </DrillShell>

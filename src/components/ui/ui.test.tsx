@@ -2,62 +2,43 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { PageHeader } from "./PageHeader";
 import { EmptyState } from "./EmptyState";
-import { Eyebrow } from "./Eyebrow";
-import { SectionHeader } from "./SectionHeader";
+import { SelectWord } from "./SelectWord";
 import { SpeakButton } from "./SpeakButton";
 
 vi.mock("../../lib/speech", () => ({ speak: vi.fn() }));
 import { speak } from "../../lib/speech";
 
 describe("PageHeader", () => {
-  it("fires onBack and renders tag + progress", () => {
+  it("goes back and shows its actions", () => {
     const onBack = vi.fn();
-    render(<PageHeader onBack={onBack} tag="Word" progress="2 / 9" />);
-    expect(screen.getByText("Word")).toBeTruthy();
-    expect(screen.getByText("2 / 9")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "← Done" }));
-    expect(onBack).toHaveBeenCalledTimes(1);
-  });
-
-  it("renders actions instead of progress when provided", () => {
-    render(<PageHeader onBack={() => {}} actions={<span>act</span>} />);
+    render(<PageHeader onBack={onBack} actions={<span>act</span>} />);
     expect(screen.getByText("act")).toBeTruthy();
-  });
-
-  it("honors a custom back label", () => {
-    render(<PageHeader onBack={() => {}} backLabel="← Back" />);
-    expect(screen.getByRole("button", { name: "← Back" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("EmptyState", () => {
-  it("inline variant joins title + hint", () => {
-    const { container } = render(<EmptyState title="No matches." />);
-    expect(container.querySelector(".empty-state")?.textContent).toContain("No matches.");
-  });
-
-  it("review variant renders title + hint blocks", () => {
-    const { container } = render(
-      <EmptyState variant="review" title="All caught up." hint="Save a word." />,
-    );
-    expect(container.querySelector(".review-empty-title")?.textContent).toBe("All caught up.");
-    expect(container.querySelector(".review-empty-hint")?.textContent).toBe("Save a word.");
+  it("shows a title, and a hint when there is one", () => {
+    const { container } = render(<EmptyState title="All caught up." hint="Save a word." />);
+    expect(container.textContent).toBe("All caught up.Save a word.");
+    expect(render(<EmptyState title="No matches." />).container.querySelector("p")).toBeNull();
   });
 });
 
-describe("Eyebrow", () => {
-  it("defaults to the kind-tag class, overridable", () => {
-    const { container, rerender } = render(<Eyebrow>etymology</Eyebrow>);
-    expect(container.querySelector(".review-kind-tag")?.textContent).toBe("etymology");
-    rerender(<Eyebrow className="sheet-eyebrow">x</Eyebrow>);
-    expect(container.querySelector(".sheet-eyebrow")).toBeTruthy();
-  });
-});
-
-describe("SectionHeader", () => {
-  it("renders the section name", () => {
-    const { container } = render(<SectionHeader name="ETYMOLOGY" />);
-    expect(container.querySelector(".sheet-section-name")?.textContent).toBe("ETYMOLOGY");
+describe("SelectWord", () => {
+  it("shows the chosen option and reports a new one", () => {
+    const onChange = vi.fn();
+    const options = [
+      ["all", "All"],
+      ["mine", "Mine"],
+    ] as const;
+    render(<SelectWord label="Which" value="all" options={options} onChange={onChange} />);
+    const select = screen.getByRole("combobox", { name: "Which" });
+    expect((select as HTMLSelectElement).value).toBe("all");
+    fireEvent.change(select, { target: { value: "mine" } });
+    expect(onChange).toHaveBeenCalledWith("mine");
   });
 });
 

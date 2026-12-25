@@ -62,26 +62,7 @@ export interface DataChars {
   chars: Record<string, Char>;
 }
 
-export interface TreeNode {
-  char: string;
-  role: Role | "word";
-  depth: number;
-  isWord?: boolean;
-  pinyin?: string;
-  gloss?: string;
-  fragment?: number[] | null;
-  compPinyin?: string;
-  compDef?: string;
-  compHint?: string;
-  children: TreeNode[];
-}
-
-// `view` picks the surface: "sheet" (default) is the unified
-// EntitySheet; "tree" is the full recursive d3 decomposition page.
-export type ModalView = "sheet" | "tree";
-export type ModalEntry =
-  | { kind: "word"; key: string; view?: ModalView }
-  | { kind: "char"; key: string; view?: ModalView };
+export type ModalEntry = { kind: "word" | "char"; key: string };
 
 // FSRS item identity. A review row is uniquely keyed by
 // (key, kind, facet); a single saved word can produce multiple rows

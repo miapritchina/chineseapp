@@ -1,9 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useDaodejing } from "../hooks/useDaodejing";
 import { useDaodejingBook } from "../hooks/useDaodejingBook";
 import { useDaodejingMarks } from "../hooks/useDaodejingMarks";
 import { bookChapters, ownChapters } from "../lib/daodejing";
-import { ensureDaoFonts } from "../lib/fonts";
 import { DaoPage } from "./DaoPage";
 
 interface Props {
@@ -12,13 +11,11 @@ interface Props {
   onClose: () => void;
 }
 
-// Mounted only while #/dao is open, so the text, marks and fonts load then.
+// Mounted only while #/dao is open, so the text and marks load then.
 export function DaoRoute({ userId, onOpenChar, onClose }: Props) {
   const { data, error } = useDaodejing();
   const { marks, setDone } = useDaodejingMarks(userId);
   const book = useDaodejingBook(userId);
-
-  useEffect(() => ensureDaoFonts(import.meta.env.BASE_URL), []);
 
   const chapters = useMemo(
     () => (data ? (book ? bookChapters(data, book) : ownChapters(data)) : null),

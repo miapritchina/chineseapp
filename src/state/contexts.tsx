@@ -2,14 +2,12 @@ import { createContext, useContext, type Context, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { Char, Word } from "../lib/types";
 import type { Status, SavedEntry } from "../hooks/useSaved";
-import type { MnemonicEntry } from "../lib/mnemonics";
 
 // Three contexts targeting the most-prop-drilled value sets:
 //   SavedCtx — the four-tier saved/learned/wrote/review state + setters
 //   DictCtx  — word lookup + ensure-cached + search
 //   CharsCtx — the static data-chars.json map
-// Plus MnemonicsCtx (only EntitySheet needs it) and AuthCtx (top-bar +
-// page-level guards). Kept separate so a re-render in one doesn't
+// Plus AuthCtx (page-level guards). Kept separate so a re-render in one doesn't
 // invalidate consumers of the others.
 //
 // Usage: components call `useSavedCtx()`, `useDictCtx()`, etc. inside
@@ -37,12 +35,6 @@ export interface CharsCtxValue {
   ready: boolean;
 }
 
-export interface MnemonicsCtxValue {
-  get: (key: string) => MnemonicEntry | null;
-  save: (key: string, text: string) => void;
-  clear: (key: string) => void;
-}
-
 export interface AuthCtxValue {
   user: User | null;
   loading: boolean;
@@ -53,7 +45,6 @@ export interface AuthCtxValue {
 const SavedCtx = createContext<SavedCtxValue | null>(null);
 const DictCtx = createContext<DictCtxValue | null>(null);
 const CharsCtx = createContext<CharsCtxValue | null>(null);
-const MnemonicsCtx = createContext<MnemonicsCtxValue | null>(null);
 const AuthCtx = createContext<AuthCtxValue | null>(null);
 
 function makeUse<T>(ctx: Context<T | null>, label: string) {
@@ -67,26 +58,22 @@ function makeUse<T>(ctx: Context<T | null>, label: string) {
 export const useSavedCtx = makeUse(SavedCtx, "useSavedCtx");
 export const useDictCtx = makeUse(DictCtx, "useDictCtx");
 export const useCharsCtx = makeUse(CharsCtx, "useCharsCtx");
-export const useMnemonicsCtx = makeUse(MnemonicsCtx, "useMnemonicsCtx");
 export const useAuthCtx = makeUse(AuthCtx, "useAuthCtx");
 
 interface ProviderProps {
   saved: SavedCtxValue;
   dict: DictCtxValue;
   chars: CharsCtxValue;
-  mnemonics: MnemonicsCtxValue;
   auth: AuthCtxValue;
   children: ReactNode;
 }
 
-export function AppStateProvider({ saved, dict, chars, mnemonics, auth, children }: ProviderProps) {
+export function AppStateProvider({ saved, dict, chars, auth, children }: ProviderProps) {
   return (
     <AuthCtx.Provider value={auth}>
       <CharsCtx.Provider value={chars}>
         <DictCtx.Provider value={dict}>
-          <MnemonicsCtx.Provider value={mnemonics}>
-            <SavedCtx.Provider value={saved}>{children}</SavedCtx.Provider>
-          </MnemonicsCtx.Provider>
+          <SavedCtx.Provider value={saved}>{children}</SavedCtx.Provider>
         </DictCtx.Provider>
       </CharsCtx.Provider>
     </AuthCtx.Provider>

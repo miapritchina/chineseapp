@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Char } from "../lib/types";
 import { autoSpeak, stopSpeech } from "../lib/speech";
 import { productionScore } from "../lib/drillGen";
+import { useResolvedDefs } from "../hooks/useResolvedDefs";
+import { Gloss } from "./ui/Gloss";
 import { HanziGlyph } from "./ui/HanziGlyph";
 
 interface Props {
@@ -51,7 +53,7 @@ export function ProductionCard({ char, charData, onScore, onOpenEntity }: Props)
     };
   }, [char]);
 
-  const meaning = (charData?.definitions || []).slice(0, 2).join("; ");
+  const defs = useResolvedDefs(charData?.definitions ?? []);
   const pinyin = charData?.pinyin || "";
 
   // Speak the prompt when the drill mounts so the user knows what to
@@ -67,52 +69,47 @@ export function ProductionCard({ char, charData, onScore, onOpenEntity }: Props)
   };
 
   return (
-    <div
-      className={`phonetic-tap${done ? " is-tappable" : ""}`}
-      onClick={done ? advance : undefined}
-    >
-      <div className="phonetic-tap-inner">
-        <div className="production-prompt">
-          <div className="production-prompt-pinyin">{pinyin}</div>
-          <div className="production-prompt-gloss">{meaning || "(no gloss)"}</div>
-        </div>
-        <HanziGlyph
-          char={char}
-          mode="quiz"
-          maxSize={280}
-          padding={6}
-          className="production-writer"
-          ariaLabel={`Trace ${char}`}
-          onMistake={(_total, strokeNum) => {
-            wrongStrokes.current.add(strokeNum);
-            setMistakes(wrongStrokes.current.size);
-          }}
-          onComplete={() => setDone({ mistakes: wrongStrokes.current.size })}
-          onError={(msg) => setError(msg)}
-        />
-        {error && <div className="phonetic-tap-feedback is-wrong">{error}</div>}
-        {!done && (
-          <div className="production-status">
-            {mistakes === 0 ? "Trace each stroke in order." : `Mistakes: ${mistakes}`}
-          </div>
-        )}
-        {done && (
+    <div className="card" onClick={done ? advance : undefined}>
+      <div className="recall">
+        <span className="py">{pinyin}</span>
+        <Gloss defs={defs} limit={2} />
+      </div>
+      <HanziGlyph
+        char={char}
+        mode="quiz"
+        maxSize={320}
+        padding={6}
+        className="trace"
+        ariaLabel={`Trace ${char}`}
+        onMistake={(_total, strokeNum) => {
+          wrongStrokes.current.add(strokeNum);
+          setMistakes(wrongStrokes.current.size);
+        }}
+        onComplete={() => setDone({ mistakes: wrongStrokes.current.size })}
+        onError={(msg) => setError(msg)}
+      />
+      <div className="page-foot">
+        {error ? (
+          <p className="ask red">{error}</p>
+        ) : !done ? (
+          <p className="ask">{mistakes === 0 ? "Trace each stroke in order" : "Keep going"}</p>
+        ) : (
           <>
-            <div className="phonetic-tap-feedback is-correct">
+            <p className={`ask ${done.mistakes === 0 ? "green" : "red"}`}>
               {done.mistakes === 0
-                ? "Perfect — no mistakes."
-                : `${done.mistakes} mistake${done.mistakes === 1 ? "" : "s"}.`}
-            </div>
+                ? "No mistakes"
+                : `${done.mistakes} wrong stroke${done.mistakes === 1 ? "" : "s"}`}
+            </p>
             {onOpenEntity && (
               <button
                 type="button"
-                className="production-explore is-explorable"
+                className="btn"
                 onClick={(e) => {
                   e.stopPropagation();
                   onOpenEntity(char);
                 }}
               >
-                {char} · explore →
+                See the character
               </button>
             )}
           </>

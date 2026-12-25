@@ -14,16 +14,10 @@ For developer workflow (commit style, version bumps, test rules), see
 
 **One Chinese-character learning web app**, deployed as static files
 to GitHub Pages with one Supabase project behind it — a single React
-surface under `/chineseapp/` (search, save, decomposition tree, SRS
-review, Explore, Classic, Dao, Sentence Studio; Storybook rides along at
-`/storybook/`).
-
-One React surface since v109: the Explore page
-(`src/components/ExplorePage.tsx`, spec in
-[explore-page.md](../product/explore-page.md)) replaced the static
-Cytoscape `network/` + `components/` graph pages and the Phonetics
-list — focus-stack browsing with a breadcrumb trail and saved-set
-connection badges.
+surface under `/chineseapp/` in three tabs: Words (search, saved words,
+components), Practice (review drills and games) and Read (三字经, 道德经,
+Sentence Studio). Storybook rides along at `/storybook/`. The design rules
+are [ADR-0024](../decisions/0024-characters-first-design.md).
 
 ## Constraints that shape everything
 
@@ -31,8 +25,6 @@ connection badges.
 - **No dev tools.** A blank screen is a blocker; diagnostic overlays
   live directly on the page (`src/main.tsx` ErrorBoundary + the inline
   error script in `index.html`).
-- **iOS Safari + `<foreignObject>` + `position: absolute`** has a
-  long-standing rendering bug. Use flex layouts inside foreignObject.
 - **Safari ITP** evicts `localStorage` after 7 days idle — the reason
   Supabase is in this stack at all. See [ADR-0001](../decisions/0001-supabase-source-of-truth.md).
 - **Touch ergonomics.** Tap targets ≥ 44 px. Tap-anywhere-to-advance
@@ -50,10 +42,10 @@ connection badges.
 | `public/phonetic-components.json` | Top-250 productive sound components | Static; built via `extract-phonetic-components.mjs` |
 | `public/sanzijing.json` | 三字经 standard edition (178 numbered couplets) + Giles 1900 translation + modern interpretation | Static; curated from Wikisource/ctext (v100–v101) |
 | `public/daodejing.json` | 道德经 ([ADR-0023](../decisions/0023-dao-book-private-import.md)): 81 chapters of the Wang Bi text in 594 lines, pinyin and simplified forms for its characters, and the Mathews number → character table the import needs. No English | Static; built via `build-daodejing.mjs` from `scripts/daodejing/*.txt`; loaded by `useDaodejing` when the page opens, with a `?v=` to bump when its shape changes (the service worker serves the old copy first) |
-| `public/mnemonic-seeds.json` | 655 story mnemonics for the HSK 3.0 level 1–3 chars — the MAKE IT STICK starter ([ADR-0018](../decisions/0018-pregenerated-mnemonic-seeds.md)); user edits live in `user_mnemonics` | Static; hand-written (v155), loaded by `useMnemonicSeeds` |
 | `public/sentences.json` | Sentence bank (v168, [ADR-0021](../decisions/0021-static-tatoeba-sentence-bank.md)): ~42k Tatoeba sentences (CC BY 2.0 FR) with English, each cut into words — `[tatoeba id, space-separated tokens, English]`. ≤8 easiest sentences per word. Also carries `pairs` (v169): 221 nouns with their partner verbs — `[noun, filler verbs, [[verb, meaning group, sentence indexes], …]]` | Static; built via `build-sentence-bank.mjs` (rules in `sentence-rules.mjs`); lazy-loaded by `useSentenceBank` on first use, never at app start |
 | Supabase `words` table | ~91k words: pinyin, defs, HSK, rank | Static seed via `seed-supabase.mjs`; queried at runtime |
-| Supabase `user_saves`, `user_fsrs_state`, `user_mnemonics`, `user_sentences`, `user_sentence_draft` | User-private state — **the source of truth** | Live; `localStorage` is an offline read-cache only |
+| Supabase `user_saves`, `user_fsrs_state`, `user_sentences`, `user_sentence_draft` | User-private state — **the source of truth** | Live; `localStorage` is an offline read-cache only |
+| Supabase `user_mnemonics` | The owner's memory stories. Nothing reads or writes it since v174 ([ADR-0024](../decisions/0024-characters-first-design.md)); the rows are kept | Unused |
 | Supabase `user_review_log` | Append-only grade log (v99) — raw material for future FSRS parameter optimization. Since v104 also records `wordInference` outcomes (prev_card null), and `useWordInference` reads them back so correctly answered inference words stay retired (and misses rest 14 days) across devices. Auto-graded drills also store their raw 0–1 `score` (additive column, migration 0014; null for self-graded rows) | Live; insert from `useReview`, select from `useWordInference` |
 | Supabase `user_classic_progress` | Furthest-read 三字经 couplet (v101) — scroll-tracked bookmark, max(local, remote) merge | Live; `useClassicProgress` |
 | Supabase `user_daodejing_lines` | Finished lines on the 道德经 page (v170), keyed `<chapter>.<line>` (`1.2`, or `1.b` with the book imported); an unmark is a `done = false` row, newer wins | Live; `useDaodejingMarks` |
@@ -79,8 +71,8 @@ Every persisted user-state hook follows the same shape:
 5. Network/migration errors are downgraded to warnings — the app keeps
    working off the cache, then reconciles on the next successful pull.
 
-Files: `useSaved.ts`, `useReview.ts`, `useMnemonics.ts`,
-`useSentenceDraft.ts`, `useSavedSentences.ts` all follow this. New
+Files: `useSaved.ts`, `useReview.ts`, `useSentenceDraft.ts`,
+`useSavedSentences.ts` all follow this. New
 persisted state should clone it and ship a DB table from day one — see
 [ADR-0001](../decisions/0001-supabase-source-of-truth.md).
 
@@ -159,7 +151,7 @@ facets beyond meaning/sound sort after meaning/sound in the due queue
 cluster of related saved words (`buildClusters` in drillGen, computed
 in App), no FSRS row of its own. Since the exercise-system rebalance
 the single group grade is gone: the card collects which members were
-missed (✗ chip per revealed word) and `useReview.gradeCluster` grades
+missed (× on a revealed word) and `useReview.gradeCluster` grades
 each member individually — missed → Again, recalled → Good — touching
 only meaning/sound rows that are **due now**, with cascade credit
 deduped to once per component across the whole cluster
@@ -243,12 +235,12 @@ preserves `state`/`learning_steps`/`reps`/`lapses` — a never-reviewed
 card stays New and its first real grade schedules as a first review.
 
 The same damped-credit math powers the **passive-view credit**
-(v108): opening a saved item's EntitySheet applies
+(v108): opening a saved item's page applies
 `applyCascadeCredit` to its own meaning/sound rows, capped at 2 days
 (`PASSIVE_CAP_DAYS`), no rep recorded, throttled to once per item per
 day (`chinese.passiveCredit` localStorage log). Browsing counts a
 little; it never replaces answering. Suppressed while a review
-session is active (v110) — drills open sheets for tapped glyphs, and
+session is active (v110) — drills open word pages for tapped glyphs, and
 crediting the current card would push it out of the due queue before
 it was graded. Learn mode (`LearnPage`, material from `lib/learn.ts`)
 reuses the same credit as its "introduced" marker: a finished lesson
@@ -259,13 +251,10 @@ a right-swipe applies a real Good to every facet of the word that is
 due at that moment — except `production` (rebalance stage 2): a
 recognition self-report can't clear a writing card. A left-swipe ("I
 don't know this") opens the word's lesson inline — the same `LearnCard`
-Learn mode uses (extracted v125; since v128 its breakdown cards
-unfold their components in place, recursively, and the hero has a
-whole-word ⤢ tree button; since v130 it is the merged study surface,
-absorbing the sheet's status star, POS chip, per-char related-word
-columns, mnemonic section, and explore link — `Entity` and the lesson
-lines also resolve "variant of X" glosses to X's real meaning via
-`useResolvedDefs`/`resolveCrossRefs`). Finishing the lesson counts as
+Learn mode uses (extracted v125; since v174 it is the word page's own `WordHero`,
+`MadeOf` and `WordConnections`, one character at a time after the whole
+word). Glosses like "variant of X" resolve to X's meaning via
+`useResolvedDefs`/`resolveCrossRefs`. Finishing the lesson counts as
 having just seen the word (v126): the passive-view credit plus
 `snoozeItem` — a schedule-only floor (`snoozeCard` in `lib/fsrs.ts`)
 that moves every still-due row to tomorrow without touching stability,
@@ -282,7 +271,7 @@ every word's lesson (`LearnCard`), then a practice re-test (reverse,
 no FSRS write), then a graded test (cloze for multi-char, reverse for
 single-char) — rounds interleaved so repetitions are spaced within
 the session. Only the graded test writes (via the percent path); a
-failed one ends with a mnemonic nudge that opens the word's sheet.
+failed one simply ends; the word comes back in a later session.
 
 Flashcards (v144, `FlashcardsPage` + `lib/flashcards.ts`, `#/cards`)
 is the low-pressure counterpart to the graded workout: flip a card to
@@ -297,7 +286,7 @@ so browsing never degrades into the boring known words. It adds no new
 persisted state: an optional per-card rating grades the word's
 `meaningRecognition` + `soundRecognition` rows through the normal
 `grade` path (cascade and all), and advancing without rating applies
-the same passive-view credit as opening a sheet.
+the same passive-view credit as opening a word page.
 
 "Just start" (v114, `lib/flow.ts`) chains surfaces from one tap:
 review with the saved settings → a 2-word Learn lesson. Sift was
@@ -316,14 +305,13 @@ everything due surfaces. Since v162 nothing announces the backlog
 the v137 daily goal, the hamburger due badge and the launcher's due /
 problem-word counts are gone — the app complements Hello Chinese, which
 owns the streak. Due numbers live only on the Stats page. The fun facets (wordInference,
-familySweep) live with the games since v141 — on the home page's
-`GamesBar` since v161 (moved off the launch screen; a game opens on
-`#/review` and closing it returns home). Tapping one starts a
+familySweep) live with the games since v141, on the Practice tab since
+v174 (a game opens on `#/review` and closing it returns there). Tapping one starts a
 single-facet session (like Chain/Forge/Pairs); they are no longer drill toggles, are excluded from the "due"
 arithmetic. **Context** (v168) is the sentence game: a round of 8 saved
 words (due first), each marked inside a sentence from the bank —
 recall the meaning, tap to reveal the gloss, per-word pinyin and the
-English, then "Missed it" / "Had it". `lib/sentences.ts` picks the
+English, then "Forgot" / "Knew it". `lib/sentences.ts` picks the
 sentence whose other words the user knows best (`makeKnown`: saved, or
 spelled entirely from characters of saved words), shorter on ties, at
 random among the top three; two-word sentences are a last resort.
@@ -350,12 +338,11 @@ toggle replaces this with a full random order. Cards graded Again
 leave the session and come back tomorrow — FSRS schedules an Again
 exactly 24 h out ([ADR-0014](../decisions/0014-no-same-day-retry.md);
 the v102 repeat-until-correct rule is retired). Session
-size is chosen on the launch screen (v143: a slider, 5 → 100 in
-steps of 5 with a final "All" stop; default 25, persisted — replaced
-the v110 10 / 25 / 50 / All pills) — a frozen first-N set UI-side, so the
+size is chosen on Practice, behind the card count (a slider, 5 → 100 in
+steps of 5 with a final "all due" stop; default 25, persisted by
+`lib/reviewSettings.ts`) — a frozen first-N set UI-side, so the
 session genuinely ends; scheduling is untouched since every card
-grades individually. Exiting a session returns to the launch screen,
-not the home page. `lapses ≥ 6` items with cluster
+grades individually. Exiting a session returns to Practice. `lapses ≥ 6` items with cluster
 entries still get side-by-side disambig ([ADR-0006](../decisions/0006-daily-cap-and-leech-interleave.md), leech half).
 
 ---
@@ -363,46 +350,45 @@ entries still get side-by-side disambig ([ADR-0006](../decisions/0006-daily-cap-
 ## Surface architecture
 
 ```
-                        ┌────────────────┐
-URL hash routing  ───▶  │   App.tsx      │
-                        └───────┬────────┘
-                                │
-        ┌───────────────────────┼───────────────────────┐
-        ▼                       ▼                       ▼
-   Home view              Modal stack             Full-screen pages
-   ─────────              ────────────            ─────────────────
-   GamesBar               EntitySheet             ReviewLaunch
-   SavedShelf
-   SearchBar              ├ DecompositionTree     ReviewPage
-   ResultsList            │  └ NodeCard           ├ CombinedRecognitionCard
-   ComponentTable         ├ NodeCard              ├ FamilyTransferCard
-                          └ (stroke + mnemonic)   ├ ProductionCard
-                                                  └ DisambiguationCard
-                                                  PhoneticsPage
-                                                  ClassicPage
-                                                  DaoPage
-                                                  SentenceStudio
-                                                  ClusterRecall
+App.tsx
+├ Tabs (scroll the document, TabBar below)
+│  ├ WordsPage      SearchBar · SavedShelf / ResultsList · ComponentTable
+│  ├ PracticePage   "Just start" · one drill · word decks · games
+│  └ ReadPage       links to the three readers
+├ Pages over a tab (each its own scroll surface; the tab under them is inert)
+│  ├ ReviewPage → DrillShell → one card per facet
+│  ├ LearnPage · SiftPage · FocusPage · FlashcardsPage · the games
+│  ├ ClassicPage · DaoRoute · SentenceStudio
+│  └ MenuPage · StatsPage
+└ EntityPage stack  one page per word, character or component:
+                    WordHero · MadeOf · WordConnections
 ```
 
 ### Routing
 
 Two patterns coexist:
 
-- **Modal stack** (`useModalStack`) pushes hash entries like
-  `#/w/<word>` or `#/c/<char>` and integrates with `history.pushState`
-  so the OS back button pops a layer. A stack entry is
-  `{ kind: "word"|"char", key, view?: "sheet"|"tree" }` — `view`
-  defaults to `"sheet"` (EntitySheet); `"tree"` renders the full d3
-  `TreeModal`.
-  Closing rewinds those entries, so the URL names only what is open.
-- **Top-level pages** (`#/review`, `#/cards`, `#/explore`, `#/classic`,
-  `#/dao`, `#/sentence`, `#/stats`): a plain `hashchange` listener in
-  `App.tsx` toggles a flag. No modal-stack involvement.
+- **Entity pages** (`useModalStack`) push hash entries like `#/w/<word>`
+  or `#/c/<char>` and integrate with `history.pushState`, so the OS back
+  button pops one. A stack entry is `{ kind: "word"|"char", key }`. Close
+  rewinds all of them, so the URL names only what is open.
+- **Everything else** is one hash per page in `lib/routes.ts`: `#/`,
+  `#/review`, `#/read`, `#/cards`, `#/classic`, `#/dao`, `#/sentence`,
+  `#/stats`, `#/menu`. A `hashchange` listener in `App.tsx` sets `page` in
+  the UI store. Back returns to where the page was opened from, or to its
+  `PARENT` when it was opened straight from a link. `#/explore`, the
+  address before v174, opens the Components half of Words.
 
-The combined recognition card has a launch screen (`ReviewLaunch`)
-between `#/review` and the actual review session — `App.tsx` holds
-the launched flag locally.
+Sessions, lessons and games run inside `#/review`; `App.tsx` holds which
+one is open.
+
+### "Made of"
+
+`lib/tree.ts` builds the tree (`buildTree`: up to five levels, no piece
+inside itself), decides whether a word's trees fit side by side or stack
+(`layoutTrees`), and lists the origin notes too long to sit in it
+(`longNotes`). `MadeOf` lays it out with flexbox and measures the nodes to
+draw the lines.
 
 ### Usage analytics (v162–163)
 
@@ -445,7 +431,8 @@ authoritative contract. Summary:
    drill contract.
 5. Add a routing branch in `ReviewPage.tsx` keyed on
    `current.facet === "foo"`.
-6. Add an option in `ReviewLaunch`'s `ALL_FACET_OPTIONS`.
+6. Add it to `DRILL_FACETS` in `lib/reviewSettings.ts` and to `DRILLS` in
+   `PracticePage.tsx`.
 7. Add the seeding rule to `scripts/test-review-seeding.mjs`'s
    re-implementation of `expectedCards`. Cover positive + negative
    cases.
@@ -482,7 +469,7 @@ The app installs and runs offline from one service worker
 (`vite-plugin-pwa` / Workbox, `registerType: autoUpdate`, scope
 `/chineseapp/`).
 
-- **Precache** — the Vite app shell only (~600 KB: hashed JS/CSS,
+- **Precache** — the Vite app shell only (~1 MB: hashed JS/CSS,
   index.html, icons). New deploys activate immediately
   (`skipWaiting` + `clientsClaim`), so the `chinese vNN` label stays
   trustworthy after one reload.
@@ -490,6 +477,9 @@ The app installs and runs offline from one service worker
   (StaleWhileRevalidate; ~3 MB, refreshed behind the response), and
   `sentences.json` (~3.6 MB) under the same rule once the Context game
   has been opened;
+  `public/fonts/` (CacheFirst; the character font is split into five
+  parts by how common the characters are, and the browser fetches the parts
+  a page needs);
   `cdn.jsdelivr.net`
   (CacheFirst 30 days — hanzi-writer + per-char stroke data);
   `dict.youdao.com` (CacheFirst 180 days — per-word TTS MP3s, v106:
@@ -502,7 +492,7 @@ The app installs and runs offline from one service worker
   preconnects to the host. The endpoint sends no CORS headers, so the
   responses are opaque: they can be cached and played, never read.
 - **Picking up a new build (v167)** — the installed app has no browser
-  chrome, so `PullToRefresh` (home screen only) turns a long pull-down
+  chrome, so `PullToRefresh` (the Words tab only) turns a long pull-down
   into `refreshApp()` (`lib/pullRefresh.ts`): `registration.update()`,
   wait for the new worker to activate, then reload.
 - **Not cached** — everything Supabase. User data stays cloud-first
@@ -520,8 +510,8 @@ The app installs and runs offline from one service worker
   introduced set. Hot path; the daily cap is implemented here.
 - The recognition-pair dedup pre-computes a Set of meaning keys once,
   then walks the queue linearly. O(n) — was O(n²) before v76.
-- The decomposition tree's `usageOf` is memoized as a single pass over
-  the saved set. O(saved.size) at memo time, O(1) per node.
+- The component index (component → characters built with it) is built once
+  per `chars` object and shared (`componentIndexOf`).
 - The SavedShelf sort pre-computes `pinyin/strokes/hsk/rank` keys once
   per (savedList, strokeCounts) change, then sorts with O(1) Map
   lookups. v76 — pre-v76 sortList recomputed keys per comparison,
@@ -531,7 +521,6 @@ The app installs and runs offline from one service worker
 
 ## Things to avoid
 
-- `position: absolute` inside `<foreignObject>` on iOS Safari.
 - Render-phase `setState` calls (use `useEffect` keyed on the
   triggering dependency).
 - Closing over `useState` values in `useCallback` and then calling the
@@ -559,6 +548,3 @@ The app installs and runs offline from one service worker
 - **Multi-char production drill** — chain Hanzi Writer quizzes across
   all chars of a saved word at ✒ Wrote tier.
 - **Tone-colored pinyin** — explicitly cut from the original brief.
-- **Stats dashboard** — v66 separates sound + meaning into distinct
-  FSRS Cards; the data is there, no UI yet shows the percentages
-  side-by-side.

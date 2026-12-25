@@ -19,33 +19,24 @@ export interface BugContext {
 export interface PageInput {
   hash: string;
   top: ModalEntry | null;
-  sentenceMode: boolean;
 }
 
-// The surface the reporter is looking at. An open sheet/tree wins over the
-// underlying route — that's what's on screen.
-export function describePage({ hash, top, sentenceMode }: PageInput): string {
-  if (top) {
-    const kind = top.kind === "word" ? "Word" : "Character";
-    return `${kind} ${top.view === "tree" ? "tree" : "sheet"}`;
-  }
-  if (sentenceMode) return "Sentence Studio";
-  switch (hash) {
-    case "#/review":
-      return "Review";
-    case "#/cards":
-      return "Flashcards";
-    case "#/explore":
-      return "Explore";
-    case "#/classic":
-      return "三字经 Classic";
-    case "#/dao":
-      return "道德经 Dao De Jing";
-    case "#/stats":
-      return "Stats";
-    default:
-      return "Home";
-  }
+const PAGE_LABELS: Record<string, string> = {
+  "#/review": "Practice",
+  "#/cards": "Flashcards",
+  "#/read": "Read",
+  "#/classic": "三字经 Classic",
+  "#/dao": "道德经 Dao De Jing",
+  "#/sentence": "Build a sentence",
+  "#/stats": "Stats",
+  "#/menu": "Menu",
+};
+
+// The surface the reporter is looking at. An open word or character page
+// wins over the underlying route — that's what's on screen.
+export function describePage({ hash, top }: PageInput): string {
+  if (top) return `${top.kind === "word" ? "Word" : "Character"} page`;
+  return PAGE_LABELS[hash] ?? "Words";
 }
 
 export function buildBugContext(input: PageInput & { version: string }): BugContext {

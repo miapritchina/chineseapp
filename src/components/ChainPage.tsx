@@ -9,12 +9,17 @@ import {
   pickChainStart,
   type ChainStep,
 } from "../lib/chain";
-import { PageHeader } from "./ui/PageHeader";
+import { fitSize, zhSize } from "../lib/hanzi";
+import { Entity } from "./Entity";
+import { GameRoundEnd } from "./GameRoundEnd";
+import { WordList } from "./WordList";
+import { DrillShell } from "./ui/DrillShell";
 import { EmptyState } from "./ui/EmptyState";
+import { Icon } from "./ui/Icon";
 
 interface Props {
   onClose: () => void;
-  onOpenEntity?: (key: string) => void;
+  onOpenEntity: (key: string) => void;
 }
 
 // 词语接龙 (v117): grow a chain of the user's words, each linked by
@@ -33,7 +38,7 @@ interface Props {
 // v161: three lives — a wrong tile costs one and resets the word.
 export function ChainPage({ onClose, onOpenEntity }: Props) {
   const { savedList } = useSavedCtx();
-  const { findWord, ensureCached } = useDictCtx();
+  const { ensureCached } = useDictCtx();
   const pool = useMemo(() => chainPool(savedList.map((s) => s.word)), [savedList]);
 
   const [chain, setChain] = useState<string[]>([]);
@@ -43,11 +48,9 @@ export function ChainPage({ onClose, onOpenEntity }: Props) {
   const [usedTiles, setUsedTiles] = useState<number[]>([]);
   const [wrongTile, setWrongTile] = useState<number | null>(null);
   const [lives, setLives] = useState(CHAIN_LIVES);
-  // What the last wrong tap spelled — shown under the tray, and in the
-  // reveal once the final life goes.
+  // What the last wrong tap spelled.
   const [missed, setMissed] = useState<string | null>(null);
   const [best, setBest] = useState(0);
-  const chainEndRef = useRef<HTMLDivElement>(null);
 
   // Glosses are only shown for words already in the chain, so this is
   // a background nicety, not gating.
@@ -76,10 +79,6 @@ export function ChainPage({ onClose, onOpenEntity }: Props) {
   }, [pool]);
   useEffect(() => () => stopSpeech(), []);
 
-  useEffect(() => {
-    chainEndRef.current?.scrollIntoView({ block: "nearest" });
-  }, [chain.length]);
-
   const score = Math.max(0, chain.length - 1);
   useEffect(() => {
     if (score > best) setBest(score);
@@ -87,14 +86,12 @@ export function ChainPage({ onClose, onOpenEntity }: Props) {
 
   if (pool.length < 5 || (chain.length === 0 && !step)) {
     return (
-      <div className="review-root">
-        <PageHeader onBack={onClose} tag="Chain" progress="" />
+      <DrillShell label="Chain" onClose={onClose}>
         <EmptyState
-          variant="review"
-          title="Not enough material yet."
-          hint="接龙 needs a handful of multi-character words that share characters."
+          title="Not enough words yet."
+          hint="Chain needs a few saved words that share characters."
         />
-      </div>
+      </DrillShell>
     );
   }
 
@@ -135,113 +132,89 @@ export function ChainPage({ onClose, onOpenEntity }: Props) {
     setUsedTiles([]);
   };
 
+  const head = chain[chain.length - 1];
+
+  if (over) {
+    return (
+      <GameRoundEnd
+        label="Chain"
+        title={deadEnd ? `All ${score} links. Nothing left to add.` : `${score} in a row`}
+        hint={score < best ? `Best this visit: ${best}` : undefined}
+        onAgain={startRun}
+        onClose={onClose}
+      >
+        {step && <WordList title="It could have been" words={step.answers} onOpen={onOpenEntity} />}
+        <WordList title="Your chain" words={chain} onOpen={onOpenEntity} />
+      </GameRoundEnd>
+    );
+  }
+
   return (
-    <div className="review-root">
-      <PageHeader
-        onBack={onClose}
-        tag="Chain"
-        progress={`${score} link${score === 1 ? "" : "s"} · ${"♥".repeat(lives)}${"♡".repeat(
-          CHAIN_LIVES - lives,
-        )}`}
-      />
-      <div className="chain-body">
-        <div className="chain-row">
-          {chain.map((w, i) => (
-            <span key={`${w}-${i}`} className="chain-word-wrap">
-              {i > 0 && <span className="chain-arrow">→</span>}
-              <button
-                type="button"
-                className={`chain-word${i === chain.length - 1 ? " is-head" : ""}`}
-                onClick={onOpenEntity ? () => onOpenEntity(w) : undefined}
-              >
-                {i === chain.length - 1 && step && !over
-                  ? [...w].map((c, j) =>
-                      c === step.link ? (
-                        <span key={j} className="chain-link-char">
-                          {c}
-                        </span>
-                      ) : (
-                        c
-                      ),
-                    )
-                  : w}
-              </button>
+    <DrillShell
+      label="Chain"
+      onClose={onClose}
+      actions={
+        <span className="hearts" role="img" aria-label={`${lives} of ${CHAIN_LIVES} lives left`}>
+          {Array.from({ length: CHAIN_LIVES }, (_, i) => (
+            <span key={i} className={i < lives ? undefined : "is-lost"}>
+              <Icon name="heart" size={18} filled />
             </span>
           ))}
-          <span ref={chainEndRef} />
-        </div>
-
-        {step && !over && (
-          <>
-            <div className="phonetic-tap-prompt">Build a word that contains {step.link}</div>
-            <div className="chain-build">
-              {[...built].map((c, i) => (
-                <span
-                  key={`${c}-${i}`}
-                  className={c === step.link ? "chain-build-link" : "chain-build-char"}
-                >
-                  {c}
-                </span>
-              ))}
-              {!built && <span className="chain-build-slot">＋</span>}
-              {built && (
-                <button type="button" className="chain-build-clear" onClick={clearBuild}>
-                  ✕
-                </button>
-              )}
-            </div>
-            <div className="chain-tray">
-              {step.tray.map((c, i) => (
-                <button
-                  key={`${c}-${i}`}
-                  type="button"
-                  className={`forge-piece${c === step.link ? " chain-tile-link" : ""}${
-                    usedTiles.includes(i) ? " is-consumed" : ""
-                  }${wrongTile === i ? " is-wrong" : ""}`}
-                  onAnimationEnd={() => setWrongTile(null)}
-                  onClick={() => tapTile(i)}
-                  disabled={usedTiles.includes(i)}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-            {missed && (
-              <div className="chain-miss">
-                No word of yours with {step.link} starts with {missed} — {lives}{" "}
-                {lives === 1 ? "life" : "lives"} left
-              </div>
+        </span>
+      }
+    >
+      <div className="chain-word">
+        {[...head].map((c, i) => (
+          <Entity
+            key={`${c}-${i}`}
+            itemKey={c}
+            size={fitSize(head, 172)}
+            tone={c === step?.link ? "gold" : undefined}
+            onTap={() => onOpenEntity(head)}
+          />
+        ))}
+      </div>
+      <div className="built">
+        {built ? (
+          <button type="button" aria-label="Clear" onClick={clearBuild}>
+            <span className="zh" lang="zh-Hans" style={zhSize(60)}>
+              {built}
+            </span>
+          </button>
+        ) : (
+          <p className="ask">
+            {missed ? (
+              <>
+                <span className="zh red">{missed}</span> starts none of your words
+              </>
+            ) : (
+              <>
+                Next word with <span className="zh">{step?.link}</span>
+              </>
             )}
-          </>
-        )}
-
-        {over && (
-          <div className="forge-end">
-            <div className="forge-end-title">
-              {deadEnd
-                ? `Perfect chain — the pool ran dry at ${score}! 🐉`
-                : `Chain broken at ${score}.`}
-            </div>
-            {broken && step && (
-              <div className="chain-reveal">
-                No word of yours with {step.link} starts with {missed}. It wanted{" "}
-                <button
-                  type="button"
-                  className="chain-word"
-                  onClick={onOpenEntity ? () => onOpenEntity(step.answers[0]) : undefined}
-                >
-                  {step.answers[0]}
-                </button>{" "}
-                {(findWord(step.answers[0])?.definitions ?? [])[0] ?? ""}
-              </div>
-            )}
-            <div className="chain-best">Best this visit: {best}</div>
-            <button type="button" className="review-btn review-btn-reveal" onClick={startRun}>
-              New chain
-            </button>
-          </div>
+          </p>
         )}
       </div>
-    </div>
+      <div className="grid chain-tray">
+        {step?.tray.map((c, i) => (
+          <Entity
+            key={`${c}-${i}`}
+            itemKey={c}
+            size={60}
+            className={`tile${wrongTile === i ? " is-shaking" : ""}`}
+            tone={
+              usedTiles.includes(i)
+                ? "off"
+                : wrongTile === i
+                  ? "wrong"
+                  : c === step.link
+                    ? "gold"
+                    : undefined
+            }
+            onTap={() => tapTile(i)}
+          />
+        ))}
+      </div>
+    </DrillShell>
   );
 }

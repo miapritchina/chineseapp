@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { autoSpeak, stopSpeech } from "../lib/speech";
 import { pickReverseOptions } from "../lib/drillGen";
+import { fitSize } from "../lib/hanzi";
 import { Entity } from "./Entity";
+import { EmptyState } from "./ui/EmptyState";
+import { Gloss } from "./ui/Gloss";
 import { useCharsCtx } from "../state/contexts";
 
 interface Props {
@@ -42,64 +45,39 @@ export function ReverseRecognitionCard({
   }, [picked, answer]);
   useEffect(() => () => stopSpeech(), []);
 
-  if (!options) {
-    return (
-      <div className="phonetic-tap">
-        <div className="phonetic-tap-prompt">
-          Save a second word to unlock this drill. Tap Skip.
-        </div>
-      </div>
-    );
-  }
+  if (!options) return <EmptyState title="Save a second word to unlock this drill." />;
 
   const advance = () => {
     if (picked === null) return;
     onScore(isCorrect ? 1 : 0);
   };
+  const size = Math.min(...options.map((w) => fitSize(w, 140, 164)));
 
   return (
-    <div
-      className={`phonetic-tap${picked !== null ? " is-tappable" : ""}`}
-      onClick={picked !== null ? advance : undefined}
-    >
-      <div className="phonetic-tap-inner">
-        <div className="phonetic-tap-prompt">Translate:</div>
-        <div className="reverse-gloss">{gloss || "(no dictionary entry)"}</div>
-        <div className="phonetic-tap-row reverse-row">
-          {options.map((w) => {
-            const isThisAnswer = w === answer;
-            const isPicked = picked === w;
-            const flash =
-              isPicked && isCorrect
-                ? "is-correct"
-                : isPicked && !isCorrect
-                  ? "is-wrong"
-                  : picked !== null && !isCorrect && isThisAnswer
-                    ? "is-reveal"
-                    : "";
-            return (
-              <Entity
-                key={w}
-                itemKey={w}
-                size="sm"
-                showPinyin={picked !== null && isThisAnswer}
-                showMeaning={false}
-                showStatus={false}
-                ariaLabel={w}
-                className={`reverse-pick ${flash}`.trim()}
-                // Before answering a tap IS the answer; afterwards it
-                // opens the word's sheet for exploring.
-                onTap={
-                  picked === null
-                    ? () => setPicked(w)
-                    : onOpenEntity
-                      ? () => onOpenEntity(w)
-                      : undefined
-                }
-              />
-            );
-          })}
-        </div>
+    <div className="card" onClick={picked !== null ? advance : undefined}>
+      <div className="prompt">
+        <Gloss defs={[gloss]} />
+      </div>
+      <div className="grid options">
+        {options.map((w) => (
+          <Entity
+            key={w}
+            itemKey={w}
+            size={size}
+            pinyin={picked === null ? "hide" : "show"}
+            ariaLabel={w}
+            tone={
+              picked === null
+                ? undefined
+                : w === answer
+                  ? "right"
+                  : w === picked
+                    ? "wrong"
+                    : undefined
+            }
+            onTap={picked === null ? () => setPicked(w) : onOpenEntity}
+          />
+        ))}
       </div>
     </div>
   );

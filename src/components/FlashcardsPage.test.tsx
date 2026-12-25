@@ -56,7 +56,6 @@ function wrap(ui: ReactNode) {
         error: null,
       }}
       chars={{ chars: {}, ready: true }}
-      mnemonics={{ get: () => null, save: () => {}, clear: () => {} }}
       auth={{
         user: null,
         loading: false,
@@ -95,14 +94,14 @@ describe("FlashcardsPage auto-play", () => {
 
   it("does not speak again on flip", () => {
     const { container } = renderDeck();
-    fireEvent.click(container.querySelector(".flashcard-surface")!);
+    fireEvent.click(container.querySelector(".card")!);
     expect(screen.getByText("hǎo")).toBeTruthy();
     expect(autoSpeak).toHaveBeenCalledTimes(1);
   });
 
   it("speaks the next word when the deck advances", () => {
     const { container } = renderDeck();
-    const surface = () => container.querySelector(".flashcard-surface")!;
+    const surface = () => container.querySelector(".card")!;
     fireEvent.click(surface());
     fireEvent.click(surface());
     expect(autoSpeak).toHaveBeenLastCalledWith("水");

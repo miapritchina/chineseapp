@@ -41,10 +41,6 @@ export function useModalStack() {
     });
   }, []);
 
-  // For leaving to another page from the sheet: history stays, so Back
-  // returns to the word.
-  const clear = useCallback(() => setStack([]), []);
-
   useEffect(() => {
     const onPop = (ev: PopStateEvent) => {
       const desiredLen = (ev.state as { stackLen?: number } | null)?.stackLen ?? 0;
@@ -62,5 +58,5 @@ export function useModalStack() {
     return () => document.removeEventListener("keydown", onKey);
   }, [stack.length, pop]);
 
-  return { stack, push, pop, close, clear };
+  return { stack, push, pop, close };
 }

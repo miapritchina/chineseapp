@@ -16,19 +16,17 @@ const HAO: Word = {
   chars: ["好"],
 };
 
-const setStatus = vi.fn();
-
-function wrap(ui: ReactNode, status: "saved" | null = null) {
+function wrap(ui: ReactNode) {
   return render(
     <AppStateProvider
       saved={{
-        saved: new Set(status ? ["好"] : []),
+        saved: new Set(),
         savedList: [],
         learned: new Set(),
         wrote: new Set(),
         review: new Set(),
-        getStatus: () => status,
-        setStatus,
+        getStatus: () => null,
+        setStatus: vi.fn(),
       }}
       dict={{
         findWord: (k) => (k === "好" ? HAO : null),
@@ -37,7 +35,6 @@ function wrap(ui: ReactNode, status: "saved" | null = null) {
         error: null,
       }}
       chars={{ chars: {}, ready: true }}
-      mnemonics={{ get: () => null, save: () => {}, clear: () => {} }}
       auth={{
         user: null,
         loading: false,
@@ -51,66 +48,48 @@ function wrap(ui: ReactNode, status: "saved" | null = null) {
 }
 
 describe("Entity", () => {
-  it("tiny: hanzi only by default (no pinyin / meaning / status)", () => {
-    const { container } = wrap(<Entity word={HAO} size="tiny" />);
-    expect(container.querySelector(".entity-hanzi")?.textContent).toBe("好");
-    expect(container.querySelector(".entity-pinyin")).toBeNull();
+  it("draws the characters with their pinyin above", () => {
+    const { container } = wrap(<Entity word={HAO} size={84} />);
+    const [py, zh] = [...container.querySelector(".entity")!.children];
+    expect(py.textContent).toBe("hǎo");
+    expect(zh.textContent).toBe("好");
     expect(container.querySelector(".entity-meaning")).toBeNull();
-    expect(container.querySelector(".entity-status")).toBeNull();
   });
 
-  it("sm: shows pinyin + meaning, no POS by default, no status corner", () => {
-    const { container } = wrap(<Entity word={HAO} size="sm" />);
-    expect(container.querySelector(".entity-pinyin")?.textContent).toBe("hǎo");
-    expect(container.querySelector(".entity-meaning")?.textContent).toContain("good");
-    expect(container.querySelector(".entity-pos")).toBeNull();
-    expect(container.querySelector(".entity-status")).toBeNull();
+  it("shows the first meaning when asked", () => {
+    const { container } = wrap(<Entity word={HAO} size={84} meaning />);
+    expect(container.querySelector(".entity-meaning")?.textContent).toBe("good");
   });
 
-  it("renders the POS pill only when showPos is true", () => {
-    const { container } = wrap(<Entity word={HAO} size="sm" showPos />);
-    expect(container.querySelector(".entity-pos")).not.toBeNull();
+  it("hidden pinyin keeps its line; none leaves it out", () => {
+    const hidden = wrap(<Entity word={HAO} size={84} pinyin="hide" />).container;
+    expect(hidden.querySelector(".py")?.className).toContain("is-hidden");
+    const none = wrap(<Entity word={HAO} size={84} pinyin="none" />).container;
+    expect(none.querySelector(".py")).toBeNull();
   });
 
-  it("md: adds the status corner", () => {
-    const { container } = wrap(<Entity word={HAO} size="md" />, "saved");
-    expect(container.querySelector(".entity-status")).not.toBeNull();
-  });
-
-  it("resolves a word from context by itemKey", () => {
-    const { container } = wrap(<Entity itemKey="好" size="sm" />);
-    expect(container.querySelector(".entity-pinyin")?.textContent).toBe("hǎo");
-  });
-
-  it("fires onTap (and is keyboard-activatable) when interactive", () => {
-    const onTap = vi.fn();
-    wrap(<Entity word={HAO} size="md" onTap={onTap} />, "saved");
-    const el = screen.getByRole("button", { name: /好/ });
-    fireEvent.click(el);
-    fireEvent.keyDown(el, { key: "Enter" });
-    expect(onTap).toHaveBeenCalledTimes(2);
-    expect(onTap).toHaveBeenCalledWith("好");
-  });
-
-  it("applies the role-color custom property and renders trailing content", () => {
-    const { container } = wrap(
-      <Entity
-        word={HAO}
-        size="tiny"
-        roleColor="var(--role-sound)"
-        trailing={<span>3 words</span>}
-      />,
+  it("looks its reading up from the key, unless one is given", () => {
+    expect(wrap(<Entity itemKey="好" size={60} />).container.textContent).toBe("hǎo好");
+    expect(wrap(<Entity itemKey="好" size={60} pinyinText="hào" />).container.textContent).toBe(
+      "hào好",
     );
-    const el = container.querySelector(".entity") as HTMLElement;
-    expect(el.style.getPropertyValue("--entity-role")).toBe("var(--role-sound)");
-    expect(container.textContent).toContain("3 words");
   });
 
-  it("status corner click does not trigger onTap", () => {
+  it("is a button that names its key and doesn't tap the card under it", () => {
     const onTap = vi.fn();
-    const { container } = wrap(<Entity word={HAO} size="md" onTap={onTap} />, "saved");
-    const corner = container.querySelector(".entity-status") as HTMLElement;
-    fireEvent.click(corner);
-    expect(onTap).not.toHaveBeenCalled();
+    const onCard = vi.fn();
+    wrap(
+      <div onClick={onCard}>
+        <Entity word={HAO} size={84} onTap={onTap} />
+      </div>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /好/ }));
+    expect(onTap).toHaveBeenCalledWith("好");
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it("is plain text without onTap", () => {
+    wrap(<Entity word={HAO} size={84} />);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

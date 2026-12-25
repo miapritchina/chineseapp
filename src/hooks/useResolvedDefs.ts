@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useDictCtx } from "../state/contexts";
-import { crossRefTargets, resolveCrossRefs } from "../lib/gloss";
+import { crossRefTargets, resolveCrossRefs, tidyGloss } from "../lib/gloss";
 
 // Definitions with "variant of X" cross-references resolved to X's
 // actual meaning. Fetches the referenced word in the background; the
@@ -15,5 +15,5 @@ export function useResolvedDefs(defs: string[]): string[] {
   useEffect(() => {
     if (targetsKey) void ensureCached(targetsKey.split("\n"));
   }, [targetsKey, ensureCached]);
-  return resolveCrossRefs(defs, findWord);
+  return resolveCrossRefs(defs, findWord).map(tidyGloss);
 }

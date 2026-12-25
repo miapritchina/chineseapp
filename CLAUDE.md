@@ -9,7 +9,7 @@ For deeper context:
 - Architecture, data flow, drill contracts: [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md)
 - Specific decisions and rationales: [`docs/decisions/INDEX.md`](docs/decisions/INDEX.md)
 - Design system reference: [`docs/design-system/INDEX.md`](docs/design-system/INDEX.md)
-- In-flight UX / product specs: [`docs/product/INDEX.md`](docs/product/INDEX.md)
+- Product specs: [`docs/product/INDEX.md`](docs/product/INDEX.md)
 
 ---
 
@@ -20,17 +20,17 @@ https://miapritchina.github.io/chineseapp/. Mobile-first; iPhone Safari in
 3–7 minute sessions. Installable PWA (v96) — see ARCHITECTURE.md →
 "PWA / offline".
 
-**One React surface** since v109: search, saved-words shelf,
-decomposition tree, SRS review drills, the low-pressure Flashcards flip
-deck (v144), the 三字经 reader, the 道德经 study page (v170), Sentence Studio, and the Explore page
-(focus-stack browsing of words ↔ characters ↔ components — replaced the
-old Cytoscape network/ components graph pages and the Phonetics list;
-see docs/product/explore-page.md).
+**One React surface, three tabs** (v174): **Words** (search, saved words,
+components), **Practice** (SRS drills, Flashcards, Learn, Sift, Focus,
+games) and **Read** (三字经, 道德经, Sentence Studio). A word, character or
+component opens the same page, with its tree inside. Design rules:
+characters first, no boxes, no counters outside Stats
+([ADR-0024](docs/decisions/0024-characters-first-design.md)).
 
 ### Data persistence policy (do not weaken)
 
 **Supabase is the source of truth for every piece of user data** —
-saved words, statuses, FSRS state, mnemonics, sentences (composer
+saved words, statuses, FSRS state, sentences (composer
 draft + saved sentences). `localStorage` is permitted **only as an
 offline read-cache**, never authoritative. Public derivable data
 (dictionary rows, `data-chars.json`, stroke data, the per-day new-card
@@ -52,8 +52,8 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 ├── docs/                            All other documentation — see docs/INDEX.md
 │   ├── architecture/ARCHITECTURE.md How the app is shaped
 │   ├── decisions/                   ADRs — one decision per file
-│   ├── design-system/               Tokens, type scale, style guide (reference, not built)
-│   ├── product/                     UX redesign spec, QA findings, card-type catalog
+│   ├── design-system/               Design rules: principles, colour, type, building blocks
+│   ├── product/                     Drill specs; earlier redesign and QA notes
 │   └── archive/                     Historical one-shot prompts
 ├── index.html                       Vite root entry, drives <App />
 ├── .storybook/                      Storybook config + fixture providers
@@ -61,62 +61,69 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   ├── main.tsx                     ErrorBoundary + on-page diag overlay
 │   ├── App.tsx                      Orchestrates everything
 │   ├── styles.css                   Authoritative for all tokens that ship
+│   ├── fonts.css                    @font-face for the character and text fonts
 │   ├── components/
-│   │   ├── SearchBar                Two modes: Dictionary / By component
-│   │   ├── ResultsList              Search results
-│   │   ├── SavedShelf               Home grid w/ status sections + sort pills
-│   │   ├── ComponentTable           Empty-state for By-component search
-│   │   ├── Card / NodeCard          Shared word + tree-node cards
-│   │   ├── TreeModal                Full recursive decomposition tree (d3) — view: "tree"
-│   │   ├── DecompositionTree        d3-hierarchy + d3-zoom + foreignObject cards
-│   │   ├── EntitySheet              Unified word/char/component sheet — view: "sheet"
-│   │   ├── HamburgerMenu            Top-bar drawer (Review / Phonetics / Network …)
-│   │   ├── StatusButton             4-tier status dropdown shared by every place
+│   │   ├── TabBar                   Words / Practice / Read
+│   │   ├── WordsPage                Tab: search + the Words and Components halves
+│   │   ├── SearchBar / ResultsList  Search field and its results
+│   │   ├── SavedShelf               Grid of saved words, sort orders
+│   │   ├── ComponentTable           Grid of components (all / mine), component search
+│   │   ├── PracticePage             Tab: Just start, one drill, word decks, games, session settings
+│   │   ├── ReadPage                 Tab: the three readers
+│   │   ├── MenuPage / StatsPage     Menu; words, strength and review history (#/stats)
+│   │   ├── Entity                   Any character or word with its pinyin; used everywhere
+│   │   ├── EntityPage               One page for a word, character or component
+│   │   ├── WordHero / MadeOf / WordConnections  Its parts: meanings, the tree, other words
+│   │   ├── WordList / SentenceLine  Small rows with arrows; a sentence set large
+│   │   ├── StatusButton             Star: save / learned
 │   │   ├── ReviewPage               Full-screen SRS surface, routes by facet
-│   │   ├── FlashcardsPage           Low-pressure flip deck (#/cards) — SRS-ordered, optional grade
-│   │   ├── ClusterRecallCard        Drill: recall a group of related saved words
-│   │   ├── SiftPage                 Tinder-style triage over the due backlog
-│   │   ├── StatsPage                Words/strength/review-history stats (#/stats)
-│   │   ├── GamesBar                 Home-page row of game tiles (v161)
-│   │   ├── GameRoundEnd             Score + "Another round" after a short game round (v166)
-│   │   ├── PullToRefresh            Long pull-down on home → check for a new build + reload (v167)
-│   │   ├── ForgePage / PairsPage / ChainPage  Games: forge, memory match, 接龙 (ungraded)
-│   │   ├── ContextPage              Game: recall a saved word inside a real sentence (v168, ungraded)
-│   │   ├── PartnersPage             Game: pick the verb that goes with a noun — 打/接 + 电话 (v169, ungraded)
-│   │   ├── LearnPage                Lesson cards that teach instead of test
-│   │   ├── ProductionCard           Drill: Hanzi Writer trace quiz
+│   │   ├── CombinedRecognitionCard, ReverseRecognitionCard, ClozeCharCard, ClusterRecallCard, ProductionCard  Graded drills
+│   │   ├── WordInferenceCard / WordBuildCard / FamilySweepCard  New words and Sweep games
 │   │   ├── DisambiguationCard       Leech-cluster side-by-side compare
-│   │   ├── ExplorePage              Words ↔ chars ↔ components browser (v109)
-│   │   ├── ClassicPage              三字经 reader w/ known-char highlighting
-│   │   ├── DaoPage / DaoRoute       Hatcher's Laozi made interactive (#/dao): meanings, translation, footnotes, marks (v171)
-│   │   ├── SentenceStudio           Build-a-sentence composer + POS bank
-│   │   ├── AuthButton + SignInModal Email one-time-code auth
+│   │   ├── FlashcardsPage           Low-pressure flip deck (#/cards) — SRS-ordered, optional grade
+│   │   ├── SiftPage                 Tinder-style triage over the due backlog
+│   │   ├── LearnPage / LearnCard    Lessons that teach instead of test
+│   │   ├── FocusPage                Lesson + test rounds for problem words
+│   │   ├── ForgePage / PairsPage / ChainPage  Games: forge, memory match, 接龙 (ungraded)
+│   │   ├── ContextPage              Game: recall a saved word inside a real sentence (ungraded)
+│   │   ├── PartnersPage             Game: pick the verb that goes with a noun — 打/接 + 电话 (ungraded)
+│   │   ├── GameRoundEnd             Score + "Another round" after a short game round
+│   │   ├── ClassicPage              三字经 reader
+│   │   ├── DaoPage / DaoRoute       Hatcher's Laozi made interactive (#/dao): meanings, translation, footnotes, marks
+│   │   ├── SentenceStudio           Build-a-sentence composer + word bank
+│   │   ├── PullToRefresh            Long pull-down on Words → check for a new build + reload
+│   │   ├── SignInModal / BugReportModal  Email one-time code; bug report form
+│   │   └── ui/                      DrillShell, PageHeader, GradeButtons, Gloss, SelectWord, Icon…
+│   ├── state/                       contexts.tsx (cloud data providers), uiStore.ts (page, search, half)
 │   ├── hooks/                       Cloud-first hooks; see ARCHITECTURE.md "Cloud-first + local cache pattern"
 │   │   ├── useDictionary            Supabase RPC + cache for word lookups
 │   │   ├── useChars                 Fetches public/data-chars.json
-│   │   ├── useSaved                 4-status localStorage + Supabase mirror
+│   │   ├── useSaved                 Statuses: Supabase + local cache
 │   │   ├── useReview                ts-fsrs scheduler at word/char/component level
 │   │   ├── usePhoneticComponents    Fetches public/phonetic-components.json
-│   │   ├── useMnemonics             Per-word/char user notes
-│   │   ├── useMnemonicSeeds         Fetches public/mnemonic-seeds.json (module-cached)
+│   │   ├── useWordsWith             Dictionary words containing a character
 │   │   ├── useDaodejing / …Marks / …Book  道德经 text; finished lines → user_daodejing_lines; private PDF text → user_daodejing_book
 │   │   ├── useSentenceBank          Lazy-fetches public/sentences.json (module-cached)
 │   │   ├── useSentenceDraft         Composer draft → user_sentence_draft
 │   │   ├── useSavedSentences        Saved sentences → user_sentences
-│   │   ├── useStrokeData            Per-session HanziWriter cache
-│   │   ├── useModalStack            history.pushState integration for modal stack
+│   │   ├── useModalStack            history.pushState integration for entity pages
 │   │   └── useAuth                  supabase.auth wrapper
 │   └── lib/
 │       ├── types.ts                 Word, Char, Component, Role, Status…
-│       ├── pinyin.ts                Tone-stripping
-│       ├── pos.ts                   POS heuristic for Sentence Studio
-│       ├── search.ts                Client-side ranking (legacy)
-│       ├── speech.ts                Web Speech API helper
-│       ├── tree.ts                  buildCharTree, strokeRoleForIndex
+│       ├── routes.ts                Page ↔ URL hash, and where Back leads
+│       ├── hanzi.ts                 Character sizes in layout units, fitting words and sentences
+│       ├── pinyin.ts                Tone-stripping, cutting a reading into syllables
+│       ├── gloss.ts                 Cross-references and dictionary markup made readable
+│       ├── fonts.ts                 Typeface choice
+│       ├── pos.ts                   Word-type heuristic
+│       ├── speech.ts                Audio: recordings, then the device voice
+│       ├── tree.ts                  "Made of" tree: building, layout, long notes
+│       ├── explore.ts               Component index; what a character page links to
 │       ├── componentSearch.mjs+.d.ts Recursive-closure search + freq map
 │       ├── confusionClusters.mjs+.d.ts Hand-curated leech clusters
 │       ├── fsrs.ts                  ts-fsrs wrapper + cascade math
-│       ├── flow.ts                  "Just start" stage planner (sift → review → learn)
+│       ├── reviewSettings.ts        Session size, drills in Just start, shuffle, sound
+│       ├── flow.ts                  "Just start" stage planner (review → learn)
 │       ├── sift.ts                  Sift triage pool (due words, strongest first)
 │       ├── flashcards.ts            Flashcards deck (due first, then weakest not-due filler)
 │       ├── sentences.ts             Sentence bank index + Context round picker (known-word coverage)
@@ -129,10 +136,10 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 ├── public/
 │   ├── data-chars.json              ~10k chars + components + etymology
 │   ├── phonetic-components.json     Top-250 productive sound components
-│   ├── mnemonic-seeds.json          655 story mnemonics, HSK 3.0 lv 1–3 chars (ADR-0018)
 │   ├── sanzijing.json               三字经 (1068 chars) + Giles translation
 │   ├── daodejing.json               道德经: 81 chapters, pinyin, Mathews numbers; no English (ADR-0023)
 │   ├── sentences.json               Sentence bank: ~42k Tatoeba sentences cut into words + partner-word pairs (ADR-0021)
+│   ├── fonts/                       Self-hosted fonts and their licences
 │   ├── favicon.svg                  中 glyph (drawn as shapes)
 │   └── pwa-*.png, apple-touch-icon.png, maskable-icon-*.png
 ├── scripts/
@@ -142,7 +149,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   ├── build-daodejing.mjs          scripts/daodejing/*.txt → public/daodejing.json
 │   ├── import-laozi.mjs             One-off: Laozi PDF → owner's private row, via the "Import Laozi" workflow (ADR-0023)
 │   ├── seed-supabase.mjs            Bulk-loads ~91k words via service role
-│   └── test-*.mjs                   Seventeen headless test files (npm test)
+│   └── test-*.mjs                   Sixteen headless test files (npm test)
 ├── supabase/
 │   └── migrations/                  Idempotent additive migrations
 ├── package.json                     react, d3, ts-fsrs, supabase-js, lz-string
@@ -236,10 +243,10 @@ hoard observations for "later."
 ### Version bump (`chinese vNN`)
 
 Every push to `main` (or merge to it) bumps the `chinese vNN` version
-label in `App.tsx`'s `<HamburgerMenu />` props — so the owner can
+label, `APP_VERSION` in `App.tsx`, so the owner can
 verify from their phone which build is live. This is **every push**,
 even backend-only or doc-touching ones. The label shows at the bottom
-of the hamburger menu.
+of the menu page.
 
 If a PR collects multiple commits, the version bump happens once on
 the commit that lands.
@@ -285,12 +292,8 @@ Specifically:
 
 - Architecture change → update [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md).
 - New significant decision → add an ADR in [`docs/decisions/`](docs/decisions/INDEX.md).
-- Token / style change in `src/styles.css`, `src/lib/pos.ts`,
-  role-color mapping, breakpoints, or a reusable hook/component →
-  update [`docs/design-system/`](docs/design-system/INDEX.md) in the same commit.
-- UX redesign work implemented → mark the relevant section of
-  [`docs/product/chinese-app-ux-redesign.md`](docs/product/chinese-app-ux-redesign.md) as Done or move it to a Shipped
-  subheading. Same for [`docs/product/qa-fix-prompt.md`](docs/product/qa-fix-prompt.md).
+- Token, shared component or design rule changed → update
+  [`docs/design-system/`](docs/design-system/INDEX.md) in the same commit.
 - New persisted state → update the data table in
   [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md).
 
@@ -381,17 +384,15 @@ details.** Frame everything that way.
 | Why a specific call was made | [`docs/decisions/INDEX.md`](docs/decisions/INDEX.md) |
 | Add a new drill type | ARCHITECTURE.md → "Patterns to reuse" |
 | Add a new persisted field | ARCHITECTURE.md → "Patterns to reuse" |
-| Tokens / type scale / component inventory | [`docs/design-system/DESIGN-SYSTEM.md`](docs/design-system/DESIGN-SYSTEM.md) |
+| Design rules, colour, type, building blocks | [`docs/design-system/DESIGN-SYSTEM.md`](docs/design-system/DESIGN-SYSTEM.md) |
 | Living component docs (autodocs + token gallery) | `npm run storybook` (deployed at `/chineseapp/storybook/`) |
-| Current UX redesign goals | [`docs/product/chinese-app-ux-redesign.md`](docs/product/chinese-app-ux-redesign.md) |
 | Outstanding bugs | [`BUGS.md`](BUGS.md) |
 | Read/triage in-app user bug reports | [`docs/architecture/bug-report-triage.md`](docs/architecture/bug-report-triage.md) |
 | Active TODO list | [`TODO.md`](TODO.md) |
 | Release history | [`CHANGELOG.md`](CHANGELOG.md) |
-| UX redesign source spec | [`docs/product/qa-fix-prompt.md`](docs/product/qa-fix-prompt.md) |
 | Visual card-type catalog | [`docs/product/card-type-catalog.html`](docs/product/card-type-catalog.html) (open in a browser) |
 | Run tests | `npm test` |
 | Dev server | `npm run dev` |
-| What's the current version | `App.tsx` → `<HamburgerMenu version="chinese vNN" />` |
+| What's the current version | `App.tsx` → `APP_VERSION` |
 | Migration policy | [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md) |
 | User-data persistence policy | [ADR-0001](docs/decisions/0001-supabase-source-of-truth.md) |

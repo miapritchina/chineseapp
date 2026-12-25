@@ -11,6 +11,41 @@ Categories: **Added** · **Changed** · **Fixed** · **Deprecated** · **Removed
 
 ## [Unreleased]
 
+## [v174] — 2026-12-25
+
+### Changed
+- **A new design for every screen (owner request,
+  [ADR-0024](docs/decisions/0024-characters-first-design.md)):** characters
+  fill the screen, each with red pinyin above it. Outlines, cards, badges
+  and progress counters are gone. Characters are drawn in one brush-like
+  typeface, LXGW WenKai, unless you picked another in the menu.
+- **Three tabs, Words, Practice and Read,** replace the menu drawer and the
+  row of games on the home screen.
+- **Words and Explore are one place.** Words has two halves: your words,
+  and the components characters are built from (all, or only those in your
+  words). Links to Explore open the Components half.
+- **One page for a word, character or component:** its type and every
+  meaning, then "Made of", the whole tree drawn in place, then other words
+  that share it. A component's page lists the characters built with it.
+- **Practice:** the next word is the way in. Drills, word decks and games
+  each show what they ask for. Session size, shuffle, sound and the drills
+  used by "Just start" are behind the card count.
+- **The same three answers everywhere:** Forgot, Knew it, Confident.
+- **三字经** shows one modern translation per couplet and no longer marks
+  the characters you know. **道德经** keeps all its text in the new layout.
+- **Build a sentence** is a page under Read. The sentence stays in view
+  while you add words, and you can filter or search your words.
+
+### Removed
+- **"Make it stick" stories** on word pages. Notes you wrote stay in your
+  account. The 655 starter stories are no longer shipped.
+- The separate tree view, and the counters outside Stats.
+
+### Fixed
+- Characters on the Dao page no longer use Taiwan forms in simplified text.
+
+## Before v174
+
 ### Added
 - **道德经 · Dao De Jing page (v170, rebuilt v171, owner request):**
   Bradford Hatcher's word-by-word *Laozi* PDF as an interactive page

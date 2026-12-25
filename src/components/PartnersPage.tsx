@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useCharsCtx, useDictCtx, useSavedCtx } from "../state/contexts";
-import { autoSpeak, firstReading, prefetchSpeech, stopSpeech } from "../lib/speech";
-import {
-  isWordToken,
-  makeKnown,
-  tatoebaUrl,
-  tokenPinyin,
-  type SentenceBank,
-} from "../lib/sentences";
+import { useDictCtx, useSavedCtx } from "../state/contexts";
+import { autoSpeak, prefetchSpeech, stopSpeech } from "../lib/speech";
+import { isWordToken, makeKnown, tatoebaUrl, type SentenceBank } from "../lib/sentences";
 import { buildPartnerRound, partnerBases, type PartnerCard } from "../lib/partners";
 import { track } from "../lib/analytics";
 import { DRILL_HELP } from "../lib/drillHelp";
 import { useSentenceBank } from "../hooks/useSentenceBank";
-import { PageHeader } from "./ui/PageHeader";
+import { fitSize } from "../lib/hanzi";
+import { DrillShell } from "./ui/DrillShell";
 import { EmptyState } from "./ui/EmptyState";
+import { Entity } from "./Entity";
+import { SentenceLine, type SentencePiece } from "./SentenceLine";
+import { WordList } from "./WordList";
 import { GameRoundEnd } from "./GameRoundEnd";
 
 const FAMILY_SHOWN = 4;
@@ -22,7 +20,7 @@ interface Props {
   // Candidate words, due-first (App builds it).
   words: string[];
   onClose: () => void;
-  onOpenEntity?: (key: string) => void;
+  onOpenEntity: (key: string) => void;
 }
 
 // Partners (v169, owner's idea — "coupled words"): a real sentence
@@ -77,10 +75,9 @@ export function PartnersPage({ words, onClose, onOpenEntity }: Props) {
         ? "Save a few everyday nouns — 电话, 衣服, 咖啡 — and their partners show up here."
         : "";
     return (
-      <div className="review-root">
-        <PageHeader onBack={onClose} tag="Partners" progress="" />
-        <EmptyState variant="review" title={title} hint={hint} />
-      </div>
+      <DrillShell label="Partners" onClose={onClose}>
+        <EmptyState title={title} hint={hint} />
+      </DrillShell>
     );
   }
 
@@ -90,27 +87,16 @@ export function PartnersPage({ words, onClose, onOpenEntity }: Props) {
     const got = round.length - missed.length;
     return (
       <GameRoundEnd
-        tag="Partners"
+        label="Partners"
         title={`${got} of ${round.length} right`}
-        hint={missed.length > 0 ? "Worth another look:" : "Every one. ✨"}
         onAgain={() => deal(bank)}
         onClose={onClose}
       >
-        {missed.length > 0 && (
-          <div className="pairs-review-row">
-            {missed.map((c) => (
-              <button
-                key={`${c.partner} ${c.base}`}
-                type="button"
-                className="sort-pill"
-                onClick={onOpenEntity ? () => onOpenEntity(c.base) : undefined}
-              >
-                {c.partner}
-                {c.base}
-              </button>
-            ))}
-          </div>
-        )}
+        <WordList
+          title="Worth another look"
+          words={[...new Set(missed.map((c) => c.base))]}
+          onOpen={onOpenEntity}
+        />
       </GameRoundEnd>
     );
   }
@@ -135,22 +121,15 @@ export function PartnersPage({ words, onClose, onOpenEntity }: Props) {
   };
 
   return (
-    <div className="review-root">
-      <PageHeader
-        onBack={onClose}
-        tag="Partners"
-        progress={`${index + 1} / ${round.length}`}
-        help={DRILL_HELP.partners}
-      />
+    <DrillShell key={index} label="Partners" onClose={onClose} help={DRILL_HELP.partners}>
       <PartnerCardView
-        key={index}
         card={card}
         picked={picked}
         onPick={pick}
         onNext={next}
         onOpenEntity={onOpenEntity}
       />
-    </div>
+    </DrillShell>
   );
 }
 
@@ -165,49 +144,25 @@ function PartnerCardView({
   picked: string | null;
   onPick: (option: string) => void;
   onNext: () => void;
-  onOpenEntity?: (key: string) => void;
+  onOpenEntity: (key: string) => void;
 }) {
-  const { findWord } = useDictCtx();
-  const { chars } = useCharsCtx();
   const { base, partner, sentence, spot } = card;
   const answered = picked !== null;
-  const correct = picked === partner;
 
-  const pinyinOf = (tok: string) =>
-    tokenPinyin(
-      tok,
-      findWord(tok)?.pinyin ?? [...tok].map((c) => firstReading(chars[c]?.pinyin ?? "")).join(" "),
-    );
-  const open = (key: string) =>
-    answered && onOpenEntity
-      ? (e: { stopPropagation: () => void }) => {
-          e.stopPropagation();
-          onOpenEntity(key);
-        }
-      : undefined;
-  const word = (tok: string, key: string, extra = "") => (
-    <span
-      className={`context-token${extra}${answered && onOpenEntity ? " is-explorable" : ""}`}
-      key={key}
-      onClick={open(tok)}
-    >
-      <span className="context-token-pinyin">{answered ? pinyinOf(tok) : ""}</span>
-      <span className="context-token-hanzi">{tok}</span>
-    </span>
-  );
-  const gap = (key: string) =>
-    answered ? (
-      word(partner, key, correct ? " is-filled is-correct" : " is-filled is-reveal")
-    ) : (
-      <span className="context-token is-gap" key={key} aria-label="missing word">
-        <span className="context-token-pinyin" />
-        <span className="context-token-hanzi">▢</span>
-      </span>
-    );
+  const filled: SentencePiece = answered
+    ? { text: partner, kind: "word", tone: "right" }
+    : { text: "", answer: partner, kind: "gap" };
+  const noun: SentencePiece = { text: base, kind: "word", tone: "gold" };
+  const pieces = sentence.tokens.flatMap((tok, i): SentencePiece[] => {
+    if (i === spot.index) return spot.fused ? [filled, noun] : [filled];
+    if (i === spot.baseIndex) return [noun];
+    return [{ text: tok, kind: isWordToken(tok) ? "word" : "punct" }];
+  });
+  const size = Math.min(...card.options.map((o) => fitSize(o, 84, 164)));
 
   return (
     <div
-      className={`combined-card-surface context-surface${answered ? "" : " is-static"}`}
+      className="card is-left"
       onClick={answered ? onNext : undefined}
       role={answered ? "button" : undefined}
       tabIndex={answered ? 0 : undefined}
@@ -219,80 +174,52 @@ function PartnerCardView({
       }}
       aria-label={answered ? "Tap anywhere for the next one" : undefined}
     >
-      <div className="combined-card-stack">
-        <div className="phonetic-tap-prompt">Which word completes it?</div>
-        <div className="partner-english">{sentence.english}</div>
-        <div className="context-sentence" lang="zh-CN">
-          {sentence.tokens.flatMap((tok, i) => {
-            if (i === spot.index) {
-              return spot.fused
-                ? [gap(`${i}g`), word(base, `${i}b`, " is-target")]
-                : [gap(`${i}g`)];
+      <p className="partner-en">{sentence.english}</p>
+      <SentenceLine pieces={pieces} max={84} revealed={answered} onOpen={onOpenEntity} />
+      <div className="grid options">
+        {card.options.map((option) => (
+          <Entity
+            key={option}
+            itemKey={option}
+            size={size}
+            pinyin={answered ? "show" : "hide"}
+            ariaLabel={option}
+            tone={
+              !answered
+                ? undefined
+                : option === partner
+                  ? "right"
+                  : option === picked
+                    ? "wrong"
+                    : undefined
             }
-            if (i === spot.baseIndex) return [word(tok, `${i}`, " is-target")];
-            if (isWordToken(tok)) return [word(tok, `${i}`)];
-            return [
-              <span className="context-token is-punct" key={i}>
-                <span className="context-token-pinyin" />
-                <span className="context-token-hanzi">{tok}</span>
-              </span>,
-            ];
-          })}
-        </div>
-        <div className="partner-options">
-          {card.options.map((option) => {
-            const state = !answered
-              ? ""
-              : option === partner
-                ? correct
-                  ? " is-correct"
-                  : " is-reveal"
-                : option === picked
-                  ? " is-wrong"
-                  : "";
-            return (
-              <button
-                key={option}
-                type="button"
-                lang="zh-CN"
-                className={`partner-option${state}`}
-                onClick={
-                  answered
-                    ? open(option)
-                    : (e) => {
-                        e.stopPropagation();
-                        onPick(option);
-                      }
-                }
-              >
-                {option}
-              </button>
-            );
-          })}
-        </div>
-        {answered && (
-          <>
-            {card.family.length > 0 && (
-              <div className="partner-family" lang="zh-CN">
-                <span lang="en">Also: </span>
-                {card.family
-                  .slice(0, FAMILY_SHOWN)
-                  .map((p) => p + base)
-                  .join(" · ")}
-              </div>
-            )}
-            <a
-              className="context-source"
-              href={tatoebaUrl(sentence)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(e) => e.stopPropagation()}
-            >
-              Sentence from Tatoeba #{sentence.id} · CC BY 2.0 FR
-            </a>
-          </>
-        )}
+            onTap={answered ? onOpenEntity : onPick}
+          />
+        ))}
       </div>
+      {answered && (
+        <div className="page-foot after">
+          {card.family.length > 0 && (
+            <p className="mut">
+              Also{" "}
+              {card.family.slice(0, FAMILY_SHOWN).map((p) => (
+                <span key={p} className="zh also-word" lang="zh-Hans">
+                  {p + base}
+                </span>
+              ))}
+            </p>
+          )}
+          <a
+            className="source"
+            href={tatoebaUrl(sentence)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+          >
+            Tatoeba, CC BY 2.0
+          </a>
+        </div>
+      )}
     </div>
   );
 }

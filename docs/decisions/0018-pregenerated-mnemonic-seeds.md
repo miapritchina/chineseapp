@@ -1,6 +1,6 @@
 # ADR-0018 — Ship pre-generated mnemonic seeds, not a live LLM call
 
-**Status:** Accepted · **Date:** 2026-09-30
+**Status:** Superseded by [ADR-0024](0024-characters-first-design.md) · **Date:** 2026-09-30
 
 ## Context
 

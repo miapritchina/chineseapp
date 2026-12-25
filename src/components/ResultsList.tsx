@@ -1,7 +1,8 @@
 import type { Word } from "../lib/types";
-import { StatusButton } from "./StatusButton";
-import { hanziScaleStyle } from "../lib/hanzi";
+import { fitSize, zhSize } from "../lib/hanzi";
+import { tidyGloss } from "../lib/gloss";
 import { useSavedCtx } from "../state/contexts";
+import { StatusButton } from "./StatusButton";
 import { EmptyState } from "./ui/EmptyState";
 
 interface Props {
@@ -11,46 +12,29 @@ interface Props {
 
 export function ResultsList({ matches, onOpen }: Props) {
   const { saved, getStatus, setStatus } = useSavedCtx();
-  if (matches.length === 0) {
-    return <EmptyState title="No matches." />;
-  }
-  // Saved words first, then the rest. Within each group the RPC's tier
-  // ordering is preserved (Array.prototype.sort is stable in ES2019+).
-  const ordered = [...matches].sort((a, b) => {
-    const sa = saved.has(a.word) ? 0 : 1;
-    const sb = saved.has(b.word) ? 0 : 1;
-    return sa - sb;
-  });
+  if (matches.length === 0) return <EmptyState title="No matches." />;
+
+  // Saved words first; within each group the search's own order stays.
+  const ordered = [
+    ...matches.filter((w) => saved.has(w.word)),
+    ...matches.filter((w) => !saved.has(w.word)),
+  ];
   return (
-    <section className="results" aria-label="Search results">
-      {ordered.map((w) => {
-        const status = getStatus(w.word);
-        return (
-          <div
-            key={w.word}
-            className="result-row"
-            style={hanziScaleStyle(w.simp)}
-            role="button"
-            tabIndex={0}
-            onClick={() => onOpen(w.word)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onOpen(w.word);
-              }
-            }}
-          >
-            <div className="r-hanzi">{w.simp}</div>
-            <div className="r-mid">
-              <div className="r-pinyin">{w.pinyin}</div>
-              <div className="r-gloss">{(w.definitions || []).join("; ")}</div>
-            </div>
-            <div className="r-status" onClick={(e) => e.stopPropagation()}>
-              <StatusButton status={status} onChange={(next) => setStatus(w.word, next)} />
-            </div>
-          </div>
-        );
-      })}
+    <section aria-label="Search results">
+      {ordered.map((w) => (
+        <div key={w.word} className="result">
+          <button type="button" className="result-main" onClick={() => onOpen(w.word)}>
+            <span className="zh" lang="zh-Hans" style={zhSize(fitSize(w.simp, 64, 190))}>
+              {w.simp}
+            </span>
+            <span className="result-text">
+              <span className="py">{w.pinyin}</span>
+              <span>{(w.definitions || []).map(tidyGloss).join("; ")}</span>
+            </span>
+          </button>
+          <StatusButton status={getStatus(w.word)} onChange={(next) => setStatus(w.word, next)} />
+        </div>
+      ))}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { PhoneticComponent } from "../hooks/usePhoneticComponents";
 import { useCharsCtx, useDictCtx, useSavedCtx } from "../state/contexts";
 import { buildFocusQueue } from "../lib/focus";
 import { pickDrillFontStack } from "../lib/fonts";
@@ -7,8 +8,7 @@ import { crossRefTargets, resolveCrossRefs } from "../lib/gloss";
 import type { Facet, ItemKind } from "../lib/types";
 import { DrillShell } from "./ui/DrillShell";
 import { EmptyState } from "./ui/EmptyState";
-import { PageHeader } from "./ui/PageHeader";
-import { LearnCard } from "./LearnCard";
+import { LearnActions, LearnCard } from "./LearnCard";
 import { ReverseRecognitionCard } from "./ReverseRecognitionCard";
 import { ClozeCharCard } from "./ClozeCharCard";
 
@@ -25,7 +25,7 @@ interface Props {
     score: number,
   ) => void;
   onOpenEntity: (key: string) => void;
-  onOpenTree?: (char: string) => void;
+  phonetics: Map<string, PhoneticComponent>;
   // Cloze knows which character failed — attribute it automatically
   // (v136), feeding the problem-character pool.
   onAttributeFailure?: (childKey: string) => void;
@@ -34,24 +34,19 @@ interface Props {
   // Random font per card (v133) — practice/test steps only; lessons
   // stay in the chosen reading font.
   randomFont?: boolean;
-  // Explore-from-here on the lesson card (v130): ends the session.
-  onExplore?: (kind: "word" | "char", key: string) => void;
 }
 
 // Focus mode (v127): attention for problem words — high exposure,
 // persistent failure. Each word gets its lesson, then a practice
 // re-test, then a graded test, with rounds interleaved across the
 // deck so repetitions are spaced within the session (ADR-0015).
-// Practice answers write nothing; only the test round grades. A
-// failed test ends with a mnemonic nudge — a memory hook is the
-// best-evidenced leech treatment.
+// Practice answers write nothing; only the test round grades.
 export function FocusPage({
   words,
   onClose,
   onGrade,
   onOpenEntity,
-  onOpenTree,
-  onExplore,
+  phonetics,
   onAttributeFailure,
   onCardDone,
   randomFont,
@@ -61,8 +56,6 @@ export function FocusPage({
   const { savedList, saved } = useSavedCtx();
   const [queue] = useState(() => buildFocusQueue(words));
   const [index, setIndex] = useState(0);
-  // Post-test mnemonic nudge for a word whose graded test failed.
-  const [hookWord, setHookWord] = useState<string | null>(null);
 
   const current = queue[index];
 
@@ -76,14 +69,12 @@ export function FocusPage({
 
   if (!current) {
     return (
-      <div className="review-root">
-        <PageHeader onBack={onClose} tag="Focus" progress="" />
+      <DrillShell label="Focus" onClose={onClose}>
         <EmptyState
-          variant="review"
           title="Focus session done."
-          hint="These words got a lesson and two spaced re-tests — the graded one sets their next review."
+          hint="Each word got a lesson, a practice and one test, which sets its next review."
         />
-      </div>
+      </DrillShell>
     );
   }
 
@@ -97,47 +88,6 @@ export function FocusPage({
   const savedWords = savedList.map((s) => s.word);
   const advance = () => setIndex((i) => i + 1);
 
-  if (hookWord) {
-    return (
-      <DrillShell
-        tag="Focus"
-        onClose={onClose}
-        progressIndex={Math.min(index + 1, queue.length)}
-        total={queue.length}
-        onSkip={() => {
-          setHookWord(null);
-          advance();
-        }}
-      >
-        <div className="phonetic-tap">
-          <div className="phonetic-tap-inner">
-            <div className="phonetic-tap-prompt">Still slippery. A memory hook helps it stick.</div>
-            <div className="reverse-gloss">{hookWord}</div>
-            <div className="combined-grade-row">
-              <button
-                type="button"
-                className="review-btn review-btn-reveal"
-                onClick={() => onOpenEntity(hookWord)}
-              >
-                Add a memory hook
-              </button>
-              <button
-                type="button"
-                className="review-btn review-btn-good"
-                onClick={() => {
-                  setHookWord(null);
-                  advance();
-                }}
-              >
-                Continue
-              </button>
-            </div>
-          </div>
-        </div>
-      </DrillShell>
-    );
-  }
-
   const stepKey = `${current.kind}|${current.word}`;
   const isMulti = [...current.word].length > 1;
   const fontStyle =
@@ -147,28 +97,21 @@ export function FocusPage({
 
   return (
     <DrillShell
+      key={current.kind === "lesson" ? stepKey : "drill"}
       style={fontStyle}
-      tag={
-        current.kind === "lesson"
-          ? "Focus · learn"
-          : current.kind === "practice"
-            ? "Focus · practice"
-            : "Focus · test"
-      }
+      label="Focus"
       onClose={onClose}
-      progressIndex={index + 1}
-      total={queue.length}
       onSkip={advance}
+      actions={current.kind === "lesson" ? <LearnActions word={current.word} /> : undefined}
     >
       {current.kind === "lesson" ? (
         <LearnCard
           key={stepKey}
           word={current.word}
-          continueLabel="Got it"
+          phonetics={phonetics}
+          continueLabel="Next"
           onContinue={advance}
           onOpenEntity={onOpenEntity}
-          onOpenTree={onOpenTree}
-          onExplore={onExplore}
         />
       ) : current.kind === "practice" ? (
         // Practice round: objective re-test, nothing written.
@@ -190,10 +133,8 @@ export function FocusPage({
           onScore={(score, failedChar) => {
             onGrade(current.word, scoreToRating(score), "word", "clozeChar", score);
             onCardDone?.();
-            if (score < 1) {
-              if (failedChar) onAttributeFailure?.(failedChar);
-              setHookWord(current.word);
-            } else advance();
+            if (score < 1 && failedChar) onAttributeFailure?.(failedChar);
+            advance();
           }}
           onOpenEntity={onOpenEntity}
         />
@@ -213,8 +154,7 @@ export function FocusPage({
               onGrade(current.word, scoreToRating(score), "char", "meaningRecognition", score);
             }
             onCardDone?.();
-            if (score < 1) setHookWord(current.word);
-            else advance();
+            advance();
           }}
           onOpenEntity={onOpenEntity}
         />

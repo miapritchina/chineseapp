@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReviewCard } from "../hooks/useReview";
 import { useCharsCtx, useDictCtx, useSavedCtx } from "../state/contexts";
-import { PageHeader } from "./ui/PageHeader";
 import { EmptyState } from "./ui/EmptyState";
 import { DrillShell } from "./ui/DrillShell";
+import { Entity } from "./Entity";
+import { fitSize } from "../lib/hanzi";
 import type { Facet, ItemKind } from "../hooks/useReview";
 import { scoreToRating, type RatingName } from "../lib/fsrs";
 import { CombinedRecognitionCard } from "./CombinedRecognitionCard";
@@ -21,7 +22,6 @@ import {
   surfacesConstituents,
   type ClusterMemberResult,
 } from "../lib/drillGen";
-import { FOCUS_MAX_STABILITY_DAYS, PROBLEM_CHAR_MIN_LAPSES } from "../lib/focus";
 import { pickDrillFontStack } from "../lib/fonts";
 import { DRILL_HELP } from "../lib/drillHelp";
 import { crossRefTargets, resolveCrossRefs } from "../lib/gloss";
@@ -133,7 +133,6 @@ export function ReviewPage({
   const { chars } = useCharsCtx();
   const { findWord, ensureCached } = useDictCtx();
   const { saved: savedKeys, savedList } = useSavedCtx();
-  const [revealed, setRevealed] = useState(false);
   const [attribTarget, setAttribTarget] = useState<string | null>(null);
   // Multi-select (v136): characters blamed on the attribution panel.
   const [attribPicked, setAttribPicked] = useState<Set<string>>(() => new Set());
@@ -358,26 +357,6 @@ export function ReviewPage({
     );
   const current = queue[0];
 
-  // Session progress display: capture the queue size on first render.
-  const initialTotalRef = useRef(queue.length);
-  // Keep the displayed total honest if cascade pushes new cards in
-  // mid-session.
-  const [doneCount, setDoneCount] = useState(0);
-  if (queue.length + doneCount > initialTotalRef.current) {
-    initialTotalRef.current = queue.length + doneCount;
-  }
-  const total = initialTotalRef.current;
-
-  // Reset per-card UI state whenever the head of the queue changes.
-  const headKey = current ? rid(current) : null;
-  const lastHeadRef = useRef<string | null>(null);
-  if (lastHeadRef.current !== headKey) {
-    lastHeadRef.current = headKey;
-    // setState during render is OK here — these are state resets aligned
-    // with the rendered identity, not loops.
-    if (revealed) setRevealed(false);
-  }
-
   // Hydrate the next few words in the background so reveal is instant.
   // Second pass caches any "variant of X" cross-ref targets so glosses
   // resolve to real meanings (v115).
@@ -426,15 +405,12 @@ export function ReviewPage({
       }
       return n;
     });
-    setDoneCount((n) => n + 1);
   }, []);
 
   // Used after a real grade. Don't add to skipped — useReview's dueCards
   // re-derive will drop the graded card naturally; the queue head moves
   // to the next item.
   const onGradedAdvance = useCallback(() => {
-    setDoneCount((n) => n + 1);
-    setRevealed(false);
     setAttribTarget(null);
     setAttribPicked(new Set());
     onCardDone?.();
@@ -496,7 +472,6 @@ export function ReviewPage({
           [...cur.itemKey].length > 1
         ) {
           setAttribTarget(cur.itemKey);
-          setRevealed(false);
           return;
         }
       }
@@ -519,53 +494,40 @@ export function ReviewPage({
   // Early return: the graded card has already left the queue beneath us.
   if (attribTarget && onAttributeFailure) {
     return (
-      <div className="review-root">
-        <PageHeader onBack={onClose} tag="Which characters?" progress="" />
-        <div className="review-body">
-          <div className="review-attrib">
-            <div className="review-attrib-title">Which characters threw you?</div>
-            <div className="review-attrib-row">
-              {[...attribTarget].map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`review-attrib-pick${attribPicked.has(c) ? " is-on" : ""}`}
-                  aria-pressed={attribPicked.has(c)}
-                  onClick={() => toggleAttrib(c)}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-            <div className="combined-grade-row">
-              <button type="button" className="review-attrib-skip" onClick={onGradedAdvance}>
-                Skip
-              </button>
-              <button
-                type="button"
-                className="review-btn review-btn-good"
-                disabled={attribPicked.size === 0}
-                onClick={confirmAttrib}
-              >
-                Mark {attribPicked.size > 0 ? attribPicked.size : ""} as problem
-              </button>
-            </div>
+      <DrillShell label="Which characters?" onClose={onClose} onSkip={onGradedAdvance}>
+        <div className="card">
+          <p className="ask">Which character threw you?</p>
+          <div className="gap-word">
+            {[...attribTarget].map((c, i) => (
+              <Entity
+                key={`${c}-${i}`}
+                itemKey={c}
+                size={fitSize(attribTarget, 160, 341)}
+                tone={attribPicked.has(c) ? "gold" : undefined}
+                onTap={toggleAttrib}
+              />
+            ))}
+          </div>
+          <div className="page-foot">
+            <button
+              type="button"
+              className="btn red"
+              disabled={attribPicked.size === 0}
+              onClick={confirmAttrib}
+            >
+              Practice {attribPicked.size > 1 ? "these" : "this one"} more
+            </button>
           </div>
         </div>
-      </div>
+      </DrillShell>
     );
   }
 
   if (!current) {
     return (
-      <div className="review-root">
-        <PageHeader onBack={onClose} progress="" />
-        <EmptyState
-          variant="review"
-          title="All caught up."
-          hint="Save a new word to add it to the review queue."
-        />
-      </div>
+      <DrillShell label="Review" onClose={onClose}>
+        <EmptyState title="All caught up." hint="Nothing is due right now." />
+      </DrillShell>
     );
   }
 
@@ -576,47 +538,41 @@ export function ReviewPage({
     ? ({ "--font-hanzi": pickDrillFontStack(rid(current), current.itemKey) } as React.CSSProperties)
     : undefined;
   const charData = chars?.[current.itemKey];
-  const progressIndex = total - queue.length + 1;
 
   // Leech-cluster disambiguation. One-shot per key per session.
   const isSingleChar = [...current.itemKey].length === 1;
   const cluster = isSingleChar ? clusterFor(current.itemKey) : null;
   if (cluster && (current.card.lapses ?? 0) >= LEECH_LAPSES && !disambigSeen.has(current.itemKey)) {
     return (
-      <div className="review-root">
-        <PageHeader
-          onBack={onClose}
-          tag="Confusable"
-          progress={`${progressIndex} / ${total}`}
-          onSkip={handleSkipCurrent}
-          help={DRILL_HELP.confusable}
+      <DrillShell
+        label="Easily confused"
+        onClose={onClose}
+        onSkip={handleSkipCurrent}
+        help={DRILL_HELP.confusable}
+      >
+        <DisambiguationCard
+          focus={current.itemKey}
+          neighbors={cluster.filter((c) => c !== current.itemKey)}
+          onContinue={() => {
+            const k = current.itemKey;
+            setDisambigSeen((prev) => {
+              if (prev.has(k)) return prev;
+              const n = new Set(prev);
+              n.add(k);
+              return n;
+            });
+            // Active interleave: promote every other cluster member
+            // into the visible queue so the user sees them
+            // back-to-back this session.
+            setPromotedCluster((prev) => {
+              const n = new Set(prev);
+              for (const m of cluster) if (m !== k) n.add(m);
+              return n;
+            });
+          }}
+          onOpenEntity={onOpenEntity}
         />
-        <ReviewProgressBar index={progressIndex} total={total} />
-        <div className="review-body">
-          <DisambiguationCard
-            focus={current.itemKey}
-            neighbors={cluster.filter((c) => c !== current.itemKey)}
-            onContinue={() => {
-              const k = current.itemKey;
-              setDisambigSeen((prev) => {
-                if (prev.has(k)) return prev;
-                const n = new Set(prev);
-                n.add(k);
-                return n;
-              });
-              // Active interleave: promote every other cluster member
-              // into the visible queue so the user sees them
-              // back-to-back this session.
-              setPromotedCluster((prev) => {
-                const n = new Set(prev);
-                for (const m of cluster) if (m !== k) n.add(m);
-                return n;
-              });
-            }}
-            onOpenEntity={onOpenEntity}
-          />
-        </div>
-      </div>
+      </DrillShell>
     );
   }
 
@@ -633,21 +589,19 @@ export function ReviewPage({
   if (current.facet === "wordInference") {
     return (
       <DrillShell
+        key={cardKey(current)}
         style={fontStyle}
-        tag="New word"
+        label="New word"
         onClose={onClose}
-        progressIndex={progressIndex}
-        total={total}
         onSkip={handleSkipCurrent}
         help={DRILL_HELP.newWord}
       >
         {!word ? (
-          <div className="review-empty-hint">Loading word…</div>
+          <EmptyState title="Loading…" />
         ) : [...current.itemKey].reduce((h, c) => h + c.charCodeAt(0), 0) % 2 === 1 ? (
           // Build mode (v137): translation shown, assemble the hanzi
           // from a character tray. Same reporting as guess mode.
           <WordBuildCard
-            key={cardKey(current)}
             word={word}
             savedWords={savedWords}
             onGotIt={() => {
@@ -662,7 +616,6 @@ export function ReviewPage({
           />
         ) : (
           <WordInferenceCard
-            key={cardKey(current)}
             word={word}
             glossPool={[
               ...(inferenceWords ?? [])
@@ -689,16 +642,14 @@ export function ReviewPage({
   if (current.facet === "reverseRecognition") {
     return (
       <DrillShell
+        key={cardKey(current)}
         style={fontStyle}
-        tag="Reverse"
+        label="Reverse"
         onClose={onClose}
-        progressIndex={progressIndex}
-        total={total}
         onSkip={handleSkipCurrent}
         help={DRILL_HELP.reverse}
       >
         <ReverseRecognitionCard
-          key={cardKey(current)}
           answer={current.itemKey}
           gloss={glossOf(current.itemKey)}
           savedWords={savedWords}
@@ -713,16 +664,14 @@ export function ReviewPage({
   if (current.facet === "clozeChar") {
     return (
       <DrillShell
+        key={cardKey(current)}
         style={fontStyle}
-        tag="Cloze"
+        label="Fill the gap"
         onClose={onClose}
-        progressIndex={progressIndex}
-        total={total}
         onSkip={handleSkipCurrent}
         help={DRILL_HELP.cloze}
       >
         <ClozeCharCard
-          key={cardKey(current)}
           word={current.itemKey}
           gloss={glossOf(current.itemKey)}
           savedWords={savedWords}
@@ -738,19 +687,17 @@ export function ReviewPage({
     const comp = phoneticComponentsByChar?.get(current.itemKey);
     return (
       <DrillShell
+        key={cardKey(current)}
         style={fontStyle}
-        tag="Family sweep"
+        label="Family sweep"
         onClose={onClose}
-        progressIndex={progressIndex}
-        total={total}
         onSkip={handleSkipCurrent}
         help={DRILL_HELP.familySweep}
       >
         {!comp || !phoneticComponents ? (
-          <div className="review-empty-hint">Loading family data…</div>
+          <EmptyState title="Loading…" />
         ) : (
           <FamilySweepCard
-            key={cardKey(current)}
             component={comp}
             pool={phoneticComponents}
             charExists={(c) => !!chars?.[c]}
@@ -770,37 +717,30 @@ export function ReviewPage({
     if (!cd) {
       return (
         <DrillShell
-          tag="Write"
+          label="Write"
           onClose={onClose}
-          progressIndex={progressIndex}
-          total={total}
           onSkip={handleSkipCurrent}
           help={DRILL_HELP.write}
         >
-          <div className="review-empty-hint">Loading character data…</div>
+          <EmptyState title="Loading…" />
         </DrillShell>
       );
     }
     return (
-      <div className="review-root">
-        <PageHeader
-          onBack={onClose}
-          tag="Write"
-          progress={`${progressIndex} / ${total}`}
-          onSkip={handleSkipCurrent}
-          help={DRILL_HELP.write}
+      <DrillShell
+        key={cardKey(current)}
+        label="Write"
+        onClose={onClose}
+        onSkip={handleSkipCurrent}
+        help={DRILL_HELP.write}
+      >
+        <ProductionCard
+          char={current.itemKey}
+          charData={cd}
+          onScore={handleDrillScore}
+          onOpenEntity={onOpenEntity}
         />
-        <ReviewProgressBar index={progressIndex} total={total} />
-        <div className="review-body">
-          <ProductionCard
-            key={cardKey(current)}
-            char={current.itemKey}
-            charData={cd}
-            onScore={handleDrillScore}
-            onOpenEntity={onOpenEntity}
-          />
-        </div>
-      </div>
+      </DrillShell>
     );
   }
 
@@ -810,16 +750,14 @@ export function ReviewPage({
     const clusterWords = current.itemKey.split("+");
     return (
       <DrillShell
+        key={cardKey(current)}
         style={fontStyle}
-        tag="Cluster"
+        label="Cluster"
         onClose={onClose}
-        progressIndex={progressIndex}
-        total={total}
         onSkip={handleSkipCurrent}
         help={DRILL_HELP.cluster}
       >
         <ClusterRecallCard
-          key={cardKey(current)}
           cluster={clusterWords}
           onGraded={(results) => {
             onGradeCluster?.(results);
@@ -854,43 +792,22 @@ export function ReviewPage({
   };
 
   return (
-    <div className="review-root" style={fontStyle}>
-      <PageHeader
-        onBack={onClose}
-        tag={current.itemKind === "word" ? "Word" : "Character"}
-        progress={`${progressIndex} / ${total}`}
-        onSkip={handleSkipCurrent}
-        help={DRILL_HELP.recognition}
-      />
-      <ReviewProgressBar index={progressIndex} total={total} />
-      <div className="review-body">
-        <CombinedRecognitionCard
-          key={cardKey(current)}
-          itemKey={current.itemKey}
-          itemKind={current.itemKind}
-          word={word}
-          charData={charData}
-          onGraded={handleCombinedGraded}
-          onOpenEntity={onOpenEntity}
-        />
-      </div>
-    </div>
-  );
-}
-
-// Thin fill under the review header — grows left-to-right as cards are
-// completed (4F). `index` is the 1-based position of the current card.
-function ReviewProgressBar({ index, total }: { index: number; total: number }) {
-  const pct = total > 0 ? Math.min(100, Math.max(0, ((index - 1) / total) * 100)) : 0;
-  return (
-    <div
-      className="review-progress-bar"
-      role="progressbar"
-      aria-valuenow={Math.max(0, index - 1)}
-      aria-valuemin={0}
-      aria-valuemax={total}
+    <DrillShell
+      key={cardKey(current)}
+      style={fontStyle}
+      label={current.itemKind === "word" ? "Word" : "Character"}
+      onClose={onClose}
+      onSkip={handleSkipCurrent}
+      help={DRILL_HELP.recognition}
     >
-      <div className="review-progress-fill" style={{ width: `${pct}%` }} />
-    </div>
+      <CombinedRecognitionCard
+        itemKey={current.itemKey}
+        itemKind={current.itemKind}
+        word={word}
+        charData={charData}
+        onGraded={handleCombinedGraded}
+        onOpenEntity={onOpenEntity}
+      />
+    </DrillShell>
   );
 }

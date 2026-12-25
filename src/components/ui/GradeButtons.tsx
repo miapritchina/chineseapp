@@ -1,56 +1,52 @@
 import type { RatingName } from "../../lib/fsrs";
 
-// The Again / Good / Easy button trio shared by CombinedRecognitionCard
-// (meaning + sound rows) and ClusterRecallCard. Renders a fragment of
-// `.review-btn` buttons — the caller supplies the wrapper
-// (`.combined-grade-row` vs `.review-actions`) so each call site keeps
-// its exact DOM.
-//
-// `locked` reproduces CombinedRecognitionCard's "both graded" state: a
-// click neither records a grade nor stops propagation, so it bubbles up
-// to the tap-anywhere-to-advance surface. When unlocked, the click is
-// swallowed and `onPick` fires.
-
-const DEFAULT_RATINGS: RatingName[] = ["Again", "Good", "Easy"];
-// Owner-facing labels (v131): the FSRS rating names stay the data
-// vocabulary, but the buttons describe the relationship with the word.
-const DEFAULT_LABELS: Partial<Record<RatingName, string>> = {
-  Again: "Didn't know",
-  Good: "Know",
+// The FSRS rating names stay the data vocabulary; the buttons describe
+// the relationship with the word, in the same words everywhere.
+const LABELS: Record<RatingName, string> = {
+  Again: "Forgot",
+  Hard: "Barely",
+  Good: "Knew it",
   Easy: "Confident",
 };
-const RATING_CLS: Record<RatingName, string> = {
-  Again: "review-btn-again",
-  Good: "review-btn-good",
-  Easy: "review-btn-easy",
-  Hard: "review-btn-skip",
+const TONE: Record<RatingName, string> = {
+  Again: "red",
+  Hard: "mut",
+  Good: "",
+  Easy: "green",
 };
+const THREE: RatingName[] = ["Again", "Good", "Easy"];
 
 interface Props {
   onPick: (rating: RatingName) => void;
-  ratings?: RatingName[];
-  labels?: Partial<Record<RatingName, string>>;
+  // Forgot / Knew it only, larger.
+  two?: boolean;
   picked?: RatingName | null;
-  locked?: boolean;
+  // What is being graded, for screen readers.
+  label?: string;
 }
 
-export function GradeButtons({ onPick, ratings = DEFAULT_RATINGS, labels, picked, locked }: Props) {
+export function GradeButtons({ onPick, two = false, picked = null, label }: Props) {
+  const ratings: RatingName[] = two ? ["Again", "Good"] : THREE;
   return (
-    <>
+    <div
+      className={`grades${two ? " is-two" : ""}${picked ? " has-pick" : ""}`}
+      role="group"
+      aria-label={label}
+    >
       {ratings.map((r) => (
         <button
           key={r}
           type="button"
-          className={`review-btn ${RATING_CLS[r]}${picked === r ? " is-picked" : ""}`}
+          className={`btn ${two && r === "Good" ? "green" : TONE[r]}${picked === r ? " is-picked" : ""}`}
+          aria-pressed={picked === r}
           onClick={(e) => {
-            if (locked) return;
             e.stopPropagation();
             onPick(r);
           }}
         >
-          {labels?.[r] ?? DEFAULT_LABELS[r] ?? r}
+          {LABELS[r]}
         </button>
       ))}
-    </>
+    </div>
   );
 }

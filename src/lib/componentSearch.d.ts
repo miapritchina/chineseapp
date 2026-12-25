@@ -4,10 +4,7 @@
 
 import type { Char } from "./types";
 
-export function componentClosure(
-  word: string,
-  chars: Record<string, Char>,
-): Set<string>;
+export function componentClosure(word: string, chars: Record<string, Char>): Set<string>;
 
 export function searchByComponent(
   query: string,

@@ -23,7 +23,7 @@ const chars = Object.fromEntries(
 );
 
 describe("ForgePage", () => {
-  it("shows each tile's pinyin under its character", () => {
+  it("shows each tile's pinyin above its character", () => {
     const { container } = render(
       <AppStateProvider
         saved={{
@@ -42,7 +42,6 @@ describe("ForgePage", () => {
           error: null,
         }}
         chars={{ chars, ready: true }}
-        mnemonics={{ get: () => null, save: () => {}, clear: () => {} }}
         auth={{
           user: null,
           loading: false,
@@ -50,14 +49,14 @@ describe("ForgePage", () => {
           signOut: async () => {},
         }}
       >
-        <ForgePage onClose={() => {}} />
+        <ForgePage onClose={() => {}} onOpenEntity={() => {}} />
       </AppStateProvider>,
     );
-    const tiles = [...container.querySelectorAll(".forge-tray .forge-piece")];
+    const tiles = [...container.querySelectorAll(".forge-tray .tile")];
     expect(tiles.length).toBe(10);
     for (const t of tiles) {
-      const c = t.firstChild!.textContent!;
-      expect(t.querySelector(".forge-piece-pinyin")!.textContent).toBe(READINGS[c]);
+      const c = t.querySelector(".zh")!.textContent!;
+      expect(t.querySelector(".py")!.textContent).toBe(READINGS[c]);
     }
   });
 });

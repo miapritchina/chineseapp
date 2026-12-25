@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crossRefTarget, crossRefTargets, resolveCrossRefs } from "./gloss";
+import { crossRefTarget, crossRefTargets, resolveCrossRefs, tidyGloss } from "./gloss";
 import type { Word } from "./types";
 
 const yikuai = {
@@ -33,5 +33,12 @@ describe("resolveCrossRefs", () => {
   });
   it("crossRefTargets lists only referenced words", () => {
     expect(crossRefTargets(["lump", "erhua variant of 一塊|一块[yī kuài]"])).toEqual(["一块"]);
+  });
+});
+
+describe("tidyGloss", () => {
+  it("reads as text, simplified characters only", () => {
+    expect(tidyGloss("used after 後|后[hòu] or 前[qián]")).toBe("used after 后 (hòu) or 前 (qián)");
+    expect(tidyGloss("movie")).toBe("movie");
   });
 });

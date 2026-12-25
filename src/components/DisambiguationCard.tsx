@@ -31,27 +31,23 @@ export function DisambiguationCard({ focus, neighbors, onContinue, onOpenEntity 
   }, [focus]);
 
   return (
-    <div className="disambig-root">
-      <div className="disambig-banner">Easily confused — compare.</div>
-      <div className="disambig-grid">
+    <div className="card">
+      <p className="ask">Easily confused</p>
+      <div className="grid options" style={{ ["--rg" as string]: 34 }}>
         {all.map((c, i) => (
           <Entity
             key={c}
             itemKey={c}
-            size="sm"
-            roleColor={i === 0 ? "var(--accent)" : undefined}
-            ariaLabel={i === 0 ? `Focus: ${c}` : c}
-            onTap={onOpenEntity ? () => onOpenEntity(c) : undefined}
+            size={130}
+            meaning
+            tone={i === 0 ? "gold" : undefined}
+            onTap={onOpenEntity}
           />
         ))}
       </div>
-      <div className="disambig-actions">
-        <button
-          type="button"
-          className="review-btn review-btn-reveal disambig-continue"
-          onClick={onContinue}
-        >
-          Got it · continue
+      <div className="page-foot">
+        <button type="button" className="btn red" onClick={onContinue}>
+          Continue
         </button>
       </div>
     </div>

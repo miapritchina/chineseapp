@@ -3,7 +3,7 @@ import { ResultsList } from "./ResultsList";
 import { WORDS } from "../../.storybook/fixtures";
 
 const meta = {
-  title: "Search/ResultsList",
+  title: "Words/ResultsList",
   component: ResultsList,
   parameters: { layout: "fullscreen" },
   args: { onOpen: () => {} },

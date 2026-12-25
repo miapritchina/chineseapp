@@ -32,3 +32,11 @@ export function resolveCrossRefs(defs: string[], lookup: (word: string) => Word 
     return gloss ? `${kind} ${target}: ${gloss}` : `${kind} ${target}`;
   });
 }
+
+// Dictionary markup, readable: "後|后[hòu]" → "后 (hòu)".
+export function tidyGloss(def: string): string {
+  return def
+    .replace(/([㐀-鿿]+)\|([㐀-鿿]+)/g, "$2")
+    .replace(/([㐀-鿿])\[([^\]]+)\]/g, "$1 ($2)")
+    .replace(/\u200b/g, "");
+}

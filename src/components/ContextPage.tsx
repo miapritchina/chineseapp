@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCharsCtx, useDictCtx, useSavedCtx } from "../state/contexts";
-import { autoSpeak, firstReading, prefetchSpeech, stopSpeech } from "../lib/speech";
+import { autoSpeak, prefetchSpeech, stopSpeech } from "../lib/speech";
 import {
   buildContextRound,
   isWordToken,
   makeKnown,
   sentenceText,
   tatoebaUrl,
-  tokenPinyin,
   type ContextCard,
   type SentenceBank,
 } from "../lib/sentences";
@@ -15,17 +14,20 @@ import { track } from "../lib/analytics";
 import { DRILL_HELP } from "../lib/drillHelp";
 import { useSentenceBank } from "../hooks/useSentenceBank";
 import { useResolvedDefs } from "../hooks/useResolvedDefs";
-import { PageHeader } from "./ui/PageHeader";
+import { DrillShell } from "./ui/DrillShell";
 import { EmptyState } from "./ui/EmptyState";
 import { GradeButtons } from "./ui/GradeButtons";
 import { SpeakButton } from "./ui/SpeakButton";
+import { Gloss } from "./ui/Gloss";
+import { SentenceLine } from "./SentenceLine";
+import { WordList } from "./WordList";
 import { GameRoundEnd } from "./GameRoundEnd";
 
 interface Props {
   // Candidate words, due-first (App builds it).
   words: string[];
   onClose: () => void;
-  onOpenEntity?: (key: string) => void;
+  onOpenEntity: (key: string) => void;
 }
 
 // Context (v168, owner's idea): a saved word shown inside a real
@@ -86,10 +88,9 @@ export function ContextPage({ words, onClose, onOpenEntity }: Props) {
         ? "Save a few more words — common ones come with plenty of sentences."
         : "";
     return (
-      <div className="review-root">
-        <PageHeader onBack={onClose} tag="Context" progress="" />
-        <EmptyState variant="review" title={title} hint={hint} />
-      </div>
+      <DrillShell label="Context" onClose={onClose}>
+        <EmptyState title={title} hint={hint} />
+      </DrillShell>
     );
   }
 
@@ -97,26 +98,12 @@ export function ContextPage({ words, onClose, onOpenEntity }: Props) {
     const got = round.length - missed.length;
     return (
       <GameRoundEnd
-        tag="Context"
+        label="Context"
         title={`${got} of ${round.length} recalled`}
-        hint={missed.length > 0 ? "Worth another look:" : "Every one. ✨"}
         onAgain={() => deal(bank)}
         onClose={onClose}
       >
-        {missed.length > 0 && (
-          <div className="pairs-review-row">
-            {missed.map((w) => (
-              <button
-                key={w}
-                type="button"
-                className="sort-pill"
-                onClick={onOpenEntity ? () => onOpenEntity(w) : undefined}
-              >
-                {w}
-              </button>
-            ))}
-          </div>
-        )}
+        <WordList title="Worth another look" words={missed} onOpen={onOpenEntity} />
       </GameRoundEnd>
     );
   }
@@ -136,22 +123,21 @@ export function ContextPage({ words, onClose, onOpenEntity }: Props) {
   };
 
   return (
-    <div className="review-root">
-      <PageHeader
-        onBack={onClose}
-        tag="Context"
-        progress={`${index + 1} / ${round.length}`}
-        help={DRILL_HELP.context}
-      />
+    <DrillShell
+      key={index}
+      label="Context"
+      onClose={onClose}
+      help={DRILL_HELP.context}
+      actions={revealed ? <SpeakButton text={sentenceText(card.sentence)} /> : undefined}
+    >
       <ContextCardView
-        key={index}
         card={card}
         revealed={revealed}
         onReveal={() => setRevealed(true)}
         onMark={next}
         onOpenEntity={onOpenEntity}
       />
-    </div>
+    </DrillShell>
   );
 }
 
@@ -166,24 +152,16 @@ function ContextCardView({
   revealed: boolean;
   onReveal: () => void;
   onMark: (gotIt: boolean) => void;
-  onOpenEntity?: (key: string) => void;
+  onOpenEntity: (key: string) => void;
 }) {
   const { findWord } = useDictCtx();
   const { chars } = useCharsCtx();
   const { word, sentence } = card;
-
-  const pinyinOf = (tok: string) =>
-    tokenPinyin(
-      tok,
-      findWord(tok)?.pinyin ?? [...tok].map((c) => firstReading(chars[c]?.pinyin ?? "")).join(" "),
-    );
-  const row = findWord(word);
-  const defs = useResolvedDefs(row?.definitions ?? chars[word]?.definitions ?? []);
-  const gloss = defs.slice(0, 3).join("; ");
+  const defs = useResolvedDefs(findWord(word)?.definitions ?? chars[word]?.definitions ?? []);
 
   return (
     <div
-      className={`combined-card-surface context-surface${revealed ? " is-static" : ""}`}
+      className="card is-left"
       onClick={revealed ? undefined : onReveal}
       role={revealed ? undefined : "button"}
       tabIndex={revealed ? undefined : 0}
@@ -195,67 +173,30 @@ function ContextCardView({
       }}
       aria-label={revealed ? undefined : "Tap anywhere to check"}
     >
-      <div className="combined-card-stack">
-        <div className="phonetic-tap-prompt">What does the marked word mean here?</div>
-        <div className="context-sentence" lang="zh-CN">
-          {sentence.tokens.map((tok, i) => {
-            if (!isWordToken(tok)) {
-              return (
-                <span className="context-token is-punct" key={i}>
-                  <span className="context-token-pinyin" />
-                  <span className="context-token-hanzi">{tok}</span>
-                </span>
-              );
-            }
-            const cls = `context-token${tok === word ? " is-target" : ""}${
-              revealed && onOpenEntity ? " is-explorable" : ""
-            }`;
-            return (
-              <span
-                className={cls}
-                key={i}
-                onClick={revealed && onOpenEntity ? () => onOpenEntity(tok) : undefined}
-              >
-                <span className="context-token-pinyin">{revealed ? pinyinOf(tok) : ""}</span>
-                <span className="context-token-hanzi">{tok}</span>
-              </span>
-            );
-          })}
-        </div>
-        {revealed && (
-          <>
-            <div className="context-answer">
-              <span className="context-answer-word" lang="zh-CN">
-                {word}
-              </span>
-              <span className="review-gloss">{gloss || "(no dictionary entry)"}</span>
-            </div>
-            <div className="context-english">{sentence.english}</div>
-            <SpeakButton
-              text={sentenceText(sentence)}
-              className="review-tap-replay combined-replay"
-              label="🔊 sentence"
-            />
-            <div className="combined-grade-block">
-              <div className="combined-grade-row">
-                <GradeButtons
-                  ratings={["Again", "Good"]}
-                  labels={{ Again: "Missed it", Good: "Had it" }}
-                  onPick={(r) => onMark(r === "Good")}
-                />
-              </div>
-            </div>
-            <a
-              className="context-source"
-              href={tatoebaUrl(sentence)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Sentence from Tatoeba #{sentence.id} · CC BY 2.0 FR
+      <SentenceLine
+        pieces={sentence.tokens.map((text) => ({
+          text,
+          kind: isWordToken(text) ? "word" : "punct",
+          tone: text === word ? "gold" : undefined,
+        }))}
+        max={112}
+        revealed={revealed}
+        onOpen={onOpenEntity}
+      />
+      {revealed && (
+        <>
+          <div className="after">
+            <Gloss defs={defs} limit={3} />
+            <p className="verse-en">{sentence.english}</p>
+            <a className="source" href={tatoebaUrl(sentence)} target="_blank" rel="noreferrer">
+              Tatoeba, CC BY 2.0
             </a>
-          </>
-        )}
-      </div>
+          </div>
+          <div className="page-foot">
+            <GradeButtons two onPick={(r) => onMark(r === "Good")} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

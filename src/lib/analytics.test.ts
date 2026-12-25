@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { activeSurface, isOpaqueErrorEvent, type SurfaceInput } from "./analytics";
 
 const base: SurfaceInput = {
-  hash: "",
-  sentenceMode: false,
+  page: "words",
+  half: "words",
   gameOpen: null,
   reviewGame: null,
   reviewLaunched: false,
@@ -13,21 +13,21 @@ const base: SurfaceInput = {
 };
 
 describe("activeSurface", () => {
-  it("home by default, sentence studio when in sentence mode", () => {
+  it("home by default, explore for the Components half", () => {
     expect(activeSurface(base)).toBe("home");
-    expect(activeSurface({ ...base, sentenceMode: true })).toBe("sentence");
+    expect(activeSurface({ ...base, half: "components" })).toBe("explore");
   });
 
   it("names every full-screen page", () => {
-    expect(activeSurface({ ...base, hash: "#/cards" })).toBe("flashcards");
-    expect(activeSurface({ ...base, hash: "#/explore" })).toBe("explore");
-    expect(activeSurface({ ...base, hash: "#/classic" })).toBe("classic");
-    expect(activeSurface({ ...base, hash: "#/dao" })).toBe("dao");
-    expect(activeSurface({ ...base, hash: "#/stats" })).toBe("stats");
+    expect(activeSurface({ ...base, page: "cards" })).toBe("flashcards");
+    expect(activeSurface({ ...base, page: "sentence" })).toBe("sentence");
+    expect(activeSurface({ ...base, page: "classic" })).toBe("classic");
+    expect(activeSurface({ ...base, page: "dao" })).toBe("dao");
+    expect(activeSurface({ ...base, page: "stats" })).toBe("stats");
   });
 
-  it("splits #/review into launch screen, modes and games", () => {
-    const r = { ...base, hash: "#/review" };
+  it("splits Practice into launch screen, modes and games", () => {
+    const r: SurfaceInput = { ...base, page: "practice" };
     expect(activeSurface(r)).toBe("review_launch");
     expect(activeSurface({ ...r, reviewLaunched: true })).toBe("review");
     expect(activeSurface({ ...r, learn: true })).toBe("learn");
@@ -38,7 +38,7 @@ describe("activeSurface", () => {
 
   it("a game run inside a review session counts as the game", () => {
     expect(
-      activeSurface({ ...base, hash: "#/review", reviewLaunched: true, reviewGame: "newWords" }),
+      activeSurface({ ...base, page: "practice", reviewLaunched: true, reviewGame: "newWords" }),
     ).toBe("game:newWords");
   });
 });

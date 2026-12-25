@@ -3,6 +3,7 @@ import { autoSpeak, stopSpeech } from "../lib/speech";
 import { buildFamilySweep, familySweepScore } from "../lib/drillGen";
 import type { PhoneticComponent } from "../hooks/usePhoneticComponents";
 import { Entity } from "./Entity";
+import { EmptyState } from "./ui/EmptyState";
 
 interface Props {
   component: PhoneticComponent;
@@ -28,20 +29,9 @@ export function FamilySweepCard({ component, pool, charExists, onScore, onOpenEn
     return () => stopSpeech();
   }, [component.char]);
 
-  if (!task) {
-    return (
-      <div className="phonetic-tap">
-        <div className="phonetic-tap-prompt">
-          Not enough family data for {component.char}. Tap Skip.
-        </div>
-      </div>
-    );
-  }
+  if (!task) return <EmptyState title={`Not enough characters with ${component.char}.`} />;
 
   const memberSet = new Set(task.members);
-  const exact =
-    confirmed && selected.size === memberSet.size && [...selected].every((c) => memberSet.has(c));
-
   const toggle = (c: string) => {
     setSelected((prev) => {
       const n = new Set(prev);
@@ -57,65 +47,50 @@ export function FamilySweepCard({ component, pool, charExists, onScore, onOpenEn
   };
 
   return (
-    <div
-      className={`phonetic-tap${confirmed ? " is-tappable" : ""}`}
-      onClick={confirmed ? advance : undefined}
-    >
-      <div className="phonetic-tap-inner">
-        <div className="phonetic-tap-prompt">Tap all that contain:</div>
-        <div className="sweep-hero">
-          <span
-            className={`sweep-hero-glyph${onOpenEntity ? " is-explorable" : ""}`}
-            onClick={
-              onOpenEntity
-                ? (e) => {
-                    e.stopPropagation();
-                    onOpenEntity(component.char);
-                  }
-                : undefined
-            }
-          >
-            {component.char}
+    <div className="card" onClick={confirmed ? advance : undefined}>
+      <div className="sweep-head">
+        <Entity itemKey={component.char} size={180} pinyin="none" onTap={onOpenEntity} />
+        <div>
+          <span className="py" style={{ ["--p" as string]: 36 }}>
+            {component.pinyinTones || component.pinyin}
           </span>
-          {component.pinyin && <span className="sweep-hero-pinyin">{component.pinyin}</span>}
+          <span className="mut">find it inside</span>
         </div>
-        <div className="phonetic-tap-row sweep-grid">
-          {task.grid.map((c) => {
-            const isMember = memberSet.has(c);
-            const isSelected = selected.has(c);
-            const flash = !confirmed
-              ? isSelected
-                ? "is-selected"
-                : ""
-              : isSelected && isMember
-                ? "is-correct"
-                : isSelected && !isMember
-                  ? "is-wrong"
+      </div>
+      <div className="grid" style={{ ["--gap" as string]: "30px" }}>
+        {task.grid.map((c) => {
+          const isMember = memberSet.has(c);
+          const isSelected = selected.has(c);
+          return (
+            <Entity
+              key={c}
+              itemKey={c}
+              size={70}
+              pinyin={confirmed ? "show" : "hide"}
+              ariaLabel={c}
+              tone={
+                !confirmed
+                  ? isSelected
+                    ? "gold"
+                    : undefined
                   : isMember
-                    ? "is-reveal"
-                    : "";
-            return (
-              <Entity
-                key={c}
-                itemKey={c}
-                size="tiny"
-                showPinyin={confirmed && isMember}
-                showMeaning={false}
-                ariaLabel={c}
-                className={`phonetic-tap-pick ${flash}`.trim()}
-                // Before confirming a tap toggles the selection;
-                // afterwards it opens the character's sheet.
-                onTap={
-                  !confirmed ? () => toggle(c) : onOpenEntity ? () => onOpenEntity(c) : undefined
-                }
-              />
-            );
-          })}
-        </div>
+                    ? isSelected
+                      ? "right"
+                      : "gold"
+                    : isSelected
+                      ? "wrong"
+                      : undefined
+              }
+              onTap={!confirmed ? toggle : onOpenEntity}
+            />
+          );
+        })}
+      </div>
+      <div className="page-foot">
         {!confirmed ? (
           <button
             type="button"
-            className="review-btn review-btn-reveal sweep-confirm"
+            className="btn red"
             disabled={selected.size === 0}
             onClick={(e) => {
               e.stopPropagation();
@@ -125,13 +100,9 @@ export function FamilySweepCard({ component, pool, charExists, onScore, onOpenEn
             Check
           </button>
         ) : (
-          <>
-            <div className={`phonetic-tap-feedback ${exact ? "" : "is-wrong"}`.trim()}>
-              {exact
-                ? "All of them — nice."
-                : "Green = right, red = not family, outlined = missed."}
-            </div>
-          </>
+          <p className="ask">
+            {task.members.some((c) => !selected.has(c)) ? "Gold: the ones you missed" : " "}
+          </p>
         )}
       </div>
     </div>

@@ -7,30 +7,17 @@ interface Props {
   userId: string | null;
   totalWords: number;
   learnedCount: number;
-  dueCount: number;
   // Per saved word: min recognition stability (0 = never reviewed).
   stabilities: number[];
-  // Due-by-drill breakdown (v139) — the counts that used to sit on the
-  // launch screen live here now, where numbers are welcome.
-  facetDue?: { label: string; count: number }[];
   onClose: () => void;
 }
 
 const HISTORY_DAYS = 14;
 
-// Stats page (v115, owner request): the numbers that motivate — words
-// collected, how solid they are, the review habit. Quiet and
-// data-dense: no badges, no guilt mechanics, just the graph going the
-// right way. History comes from user_review_log (signed-in only).
-export function StatsPage({
-  userId,
-  totalWords,
-  learnedCount,
-  dueCount,
-  stabilities,
-  facetDue,
-  onClose,
-}: Props) {
+// The one page that keeps numbers (ADR-0024): words collected, how solid
+// they are, the review habit. History comes from user_review_log
+// (signed-in only).
+export function StatsPage({ userId, totalWords, learnedCount, stabilities, onClose }: Props) {
   const [timestamps, setTimestamps] = useState<number[] | null>(null);
 
   useEffect(() => {
@@ -80,106 +67,46 @@ export function StatsPage({
   const maxDay = Math.max(1, ...days.map((d) => d.count));
   const total14 = days.reduce((n, d) => n + d.count, 0);
   const buckets = useMemo(() => strengthBuckets(stabilities), [stabilities]);
-  const bucketRows = [
-    { label: "Solid (3+ weeks)", count: buckets.solid, cls: "is-solid" },
-    { label: "Growing (1–3 weeks)", count: buckets.growing, cls: "is-growing" },
-    { label: "Shaky (under a week)", count: buckets.shaky, cls: "is-shaky" },
-    { label: "Not started", count: buckets.fresh, cls: "is-fresh" },
+  const strength: [string, number][] = [
+    ["Solid", buckets.solid],
+    ["Growing", buckets.growing],
+    ["Shaky", buckets.shaky],
+    ["Not started", buckets.fresh],
   ];
 
   return (
-    <div className="review-root">
-      <PageHeader onBack={onClose} tag="Stats" progress="" />
-      <div className="stats-body">
-        <div className="stats-hero">
-          <div className="stats-hero-number">{totalWords}</div>
-          <div className="stats-hero-label">
-            words collected · {learnedCount} learned 🎓 · {dueCount} due now
-          </div>
+    <section className="page" aria-label="Stats">
+      <PageHeader onBack={onClose} />
+      <div className="page-body">
+        <p className="stats-number">{totalWords}</p>
+        <p className="stats-label">
+          {totalWords === 1 ? "word" : "words"}, {learnedCount} learned
+        </p>
+        <dl className="stats-rows">
+          {strength.map(([label, count]) => (
+            <div className="row" key={label}>
+              <dt>{label}</dt>
+              <dd className="mut">{count}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <h2 className="h">Last {HISTORY_DAYS} days</h2>
+        <div className="bars" role="img" aria-label={`${total14} reviews in ${HISTORY_DAYS} days`}>
+          {days.map((d) => (
+            <span key={d.day} style={{ height: `${Math.round((d.count / maxDay) * 100)}%` }} />
+          ))}
         </div>
-
-        <section className="stats-section">
-          <div className="launch-section-title">Word strength</div>
-          {totalWords > 0 && (
-            <div className="stats-strength-bar" aria-hidden="true">
-              {bucketRows.map(
-                (b) =>
-                  b.count > 0 && (
-                    <span
-                      key={b.cls}
-                      className={`stats-strength-seg ${b.cls}`}
-                      style={{ flexGrow: b.count }}
-                    />
-                  ),
-              )}
-            </div>
-          )}
-          <div className="stats-legend">
-            {bucketRows.map((b) => (
-              <div className="stats-legend-row" key={b.cls}>
-                <span className={`stats-dot ${b.cls}`} />
-                <span className="stats-legend-label">{b.label}</span>
-                <span className="stats-legend-count">{b.count}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {facetDue && facetDue.some((f) => f.count > 0) && (
-          <section className="stats-section">
-            <div className="launch-section-title">Due by drill</div>
-            <div className="stats-legend">
-              {facetDue
-                .filter((f) => f.count > 0)
-                .map((f) => (
-                  <div className="stats-legend-row" key={f.label}>
-                    <span className="stats-legend-label">{f.label}</span>
-                    <span className="stats-legend-count">{f.count}</span>
-                  </div>
-                ))}
-            </div>
-          </section>
-        )}
-
-        <section className="stats-section">
-          <div className="launch-section-title">Last {HISTORY_DAYS} days</div>
-          {!userId ? (
-            <div className="stats-hint">Sign in to track your review history across devices.</div>
-          ) : timestamps === null ? (
-            <div className="stats-hint">Loading history…</div>
-          ) : (
-            <>
-              <div className="stats-summary-row">
-                <span>
-                  <b>{today}</b> today
-                </span>
-                <span>
-                  <b>{total14}</b> reviews
-                </span>
-                {streak > 0 && (
-                  <span>
-                    <b>{streak}</b>-day streak {streak >= 3 ? "🔥" : ""}
-                  </span>
-                )}
-              </div>
-              <div className="stats-bars" role="img" aria-label="Reviews per day">
-                {days.map((d) => (
-                  <div className="stats-bar-slot" key={d.day} title={`${d.day}: ${d.count}`}>
-                    <div
-                      className={`stats-bar${d.day === days[days.length - 1].day ? " is-today" : ""}`}
-                      style={{ height: `${Math.round((d.count / maxDay) * 100)}%` }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="stats-bars-caption">
-                {days[0].day.slice(5)} → today · best day{" "}
-                {maxDay === 1 && total14 === 0 ? 0 : maxDay}
-              </div>
-            </>
-          )}
-        </section>
+        <p className="mut">
+          {!userId
+            ? "Sign in to keep your review history."
+            : timestamps === null
+              ? "Loading…"
+              : total14 === 0
+                ? "No reviews yet"
+                : `${today} today, ${total14} in all${streak > 1 ? `, ${streak} days in a row` : ""}`}
+        </p>
       </div>
-    </div>
+    </section>
   );
 }

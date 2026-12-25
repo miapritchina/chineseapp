@@ -1,5 +1,9 @@
 # Explore page — spec (July 2026)
 
+> **Historical.** Everything here describes the app before v174. The
+> current design is [ADR-0024](../decisions/0024-characters-first-design.md)
+> and [DESIGN-SYSTEM.md](../design-system/DESIGN-SYSTEM.md).
+
 One browsing surface that replaces **Network**, **Components**, and
 **Phonetics**. Owner decisions locked in chat (July 19 2026):
 

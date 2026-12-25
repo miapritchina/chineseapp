@@ -1,18 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { CombinedRecognitionCard } from "./CombinedRecognitionCard";
+import { DrillShell } from "./ui/DrillShell";
 import { WORDS, CHARS } from "../../.storybook/fixtures";
 
 const meta = {
-  title: "Review/CombinedRecognitionCard",
+  title: "Practice/CombinedRecognitionCard",
   component: CombinedRecognitionCard,
   parameters: { layout: "fullscreen" },
   decorators: [
     (Story) => (
-      <div className="review-root" style={{ minHeight: "100vh" }}>
-        <div className="review-body">
-          <Story />
-        </div>
-      </div>
+      <DrillShell label="Recognition" onClose={() => {}} onSkip={() => {}}>
+        <Story />
+      </DrillShell>
     ),
   ],
   args: {
@@ -26,8 +25,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Tap to reveal, then ONE Again/Good/Easy row grades meaning + sound
-// together (v102).
+// Tap to reveal, then grade sound and meaning.
 export const Word: Story = {};
 export const SingleChar: Story = {
   args: { itemKey: "请", word: WORDS["请"], charData: CHARS["请"] },

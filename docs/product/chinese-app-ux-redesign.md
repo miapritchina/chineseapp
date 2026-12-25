@@ -1,5 +1,9 @@
 # Chinese App — UX/UI Redesign Spec
 
+> **Historical.** Everything here describes the app before v174. The
+> current design is [ADR-0024](../decisions/0024-characters-first-design.md)
+> and [DESIGN-SYSTEM.md](../design-system/DESIGN-SYSTEM.md).
+
 Owner interview + QA findings, May 12 2026. Paste sections into Claude Code as needed.
 
 ---

@@ -30,6 +30,14 @@ const ADJECTIVE_GLOSSES = new Set([
   "tired", "busy", "free", "right", "wrong", "easy", "hard",
   "long", "open", "close", "high", "low", "many", "few",
   "expensive", "cheap", "tasty", "delicious",
+  "pretty", "handsome", "young", "clean", "dirty", "clear", "bright", "dark",
+  "light", "heavy", "strong", "weak", "warm", "cool", "important", "interesting",
+  "boring", "difficult", "simple", "quiet", "noisy", "safe", "dangerous",
+  "comfortable", "healthy", "sick", "hungry", "full", "thirsty", "angry",
+  "afraid", "polite", "smart", "clever", "stupid", "careful", "serious",
+  "famous", "convenient", "strange", "special", "ordinary", "wide", "narrow",
+  "thick", "thin", "fat", "deep", "shallow", "round", "sweet", "sour", "bitter",
+  "spicy", "red", "blue", "green", "yellow", "white", "black", "friendly",
 ]);
 
 function detectPos(word) {

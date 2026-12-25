@@ -1,5 +1,9 @@
 # QA Fix Prompt — Chinese Learning App
 
+> **Historical.** Everything here describes the app before v174. The
+> current design is [ADR-0024](../decisions/0024-characters-first-design.md)
+> and [DESIGN-SYSTEM.md](../design-system/DESIGN-SYSTEM.md).
+
 Paste this into Claude Code with your repo open.
 
 ---

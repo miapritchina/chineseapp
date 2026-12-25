@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PageHeader } from "./ui/PageHeader";
 
 interface Props {
   onClose: () => void;
@@ -39,20 +40,13 @@ export function SignInModal({ onClose, onSignIn, onVerifyCode }: Props) {
   };
 
   return (
-    <div className="popup-root" role="dialog" aria-modal="true" aria-label="Sign in">
-      <div className="popup-backdrop" onClick={onClose} />
-      <div className="popup-panel signin-panel">
-        <button className="popup-close" type="button" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-
+    <section className="page page-form" role="dialog" aria-modal="true" aria-label="Sign in">
+      <PageHeader onBack={sent ? () => setSent(false) : onClose} />
+      <div className="page-body">
         {sent ? (
-          <form className="signin-form" onSubmit={verify}>
-            <div className="signin-title">Enter your code</div>
-            <div className="signin-body">
-              We emailed a sign-in code to <strong>{email}</strong>. Type it here to finish signing
-              in.
-            </div>
+          <form className="form" onSubmit={verify}>
+            <h2>Enter your code</h2>
+            <p className="mut">We emailed it to {email}.</p>
             {/* Supabase OTP length is a project setting (6–10 digits) —
                 don't assume 6. */}
             <input
@@ -63,49 +57,53 @@ export function SignInModal({ onClose, onSignIn, onVerifyCode }: Props) {
               pattern="[0-9]*"
               maxLength={10}
               autoComplete="one-time-code"
+              aria-label="Code"
               placeholder="12345678"
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               disabled={submitting}
             />
-            <button
-              className="signin-submit"
-              type="submit"
-              disabled={submitting || code.trim().length < 6}
-            >
-              {submitting ? "Checking…" : "Sign in"}
-            </button>
-            {error && <div className="signin-error">{error}</div>}
-            <button
-              type="button"
-              className="signin-resend"
-              disabled={submitting}
-              onClick={(e) => void send(e)}
-            >
-              Resend code
-            </button>
+            {error && <p className="red">{error}</p>}
+            <div className="row">
+              <button
+                className="btn red"
+                type="submit"
+                disabled={submitting || code.trim().length < 6}
+              >
+                {submitting ? "Checking…" : "Sign in"}
+              </button>
+              <button
+                type="button"
+                className="btn mut"
+                disabled={submitting}
+                onClick={(e) => void send(e)}
+              >
+                Resend code
+              </button>
+            </div>
           </form>
         ) : (
-          <form className="signin-form" onSubmit={send}>
-            <div className="signin-title">Sign in</div>
-            <div className="signin-body">We&rsquo;ll email you a sign-in code. No password.</div>
+          <form className="form" onSubmit={send}>
+            <h2>Sign in</h2>
+            <p className="mut">We&rsquo;ll email you a code. No password.</p>
             <input
               type="email"
               autoFocus
               required
               autoComplete="email"
+              aria-label="Email"
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={submitting}
             />
-            <button className="signin-submit" type="submit" disabled={submitting || !email.trim()}>
+            {error && <p className="red">{error}</p>}
+            <button className="btn red" type="submit" disabled={submitting || !email.trim()}>
               {submitting ? "Sending…" : "Send code"}
             </button>
-            {error && <div className="signin-error">{error}</div>}
           </form>
         )}
       </div>
-    </div>
+    </section>
   );
 }

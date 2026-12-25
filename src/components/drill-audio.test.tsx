@@ -47,7 +47,6 @@ function wrap(ui: ReactNode) {
         error: null,
       }}
       chars={{ chars: {}, ready: true }}
-      mnemonics={{ get: () => null, save: () => {}, clear: () => {} }}
       auth={{
         user: null,
         loading: false,
@@ -80,7 +79,7 @@ describe("drill audio timing", () => {
       />,
     );
     expect(autoSpeak).not.toHaveBeenCalled();
-    fireEvent.click(container.querySelector(".combined-card-surface")!);
+    fireEvent.click(container.querySelector(".card")!);
     expect(autoSpeak).toHaveBeenCalledWith("好");
   });
 
@@ -102,10 +101,10 @@ describe("drill audio timing", () => {
     expect(autoSpeak).toHaveBeenCalledTimes(1);
   });
 
-  it("cluster recall reveals through autoSpeak, so the Sound toggle mutes it", () => {
+  it("cluster recall reveals through autoSpeak, so the Speak answers switch mutes it", () => {
     wrap(<ClusterRecallCard cluster={["好", "妈"]} onGraded={() => {}} />);
     expect(autoSpeak).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText("Tap to reveal 好"));
+    fireEvent.click(screen.getByLabelText("Reveal 好"));
     expect(autoSpeak).toHaveBeenCalledWith("好");
     expect(speak).not.toHaveBeenCalled();
   });

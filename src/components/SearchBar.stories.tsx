@@ -1,39 +1,25 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SearchBar } from "./SearchBar";
-import type { SearchMode } from "../state/uiStore";
 
-// Interactive wrapper — the real component is controlled.
-function Harness({
-  initialMode,
-  initialValue,
-}: {
-  initialMode: SearchMode;
-  initialValue?: string;
-}) {
-  const [value, setValue] = useState(initialValue ?? "");
-  const [mode, setMode] = useState<SearchMode>(initialMode);
+function Harness({ initialValue = "" }: { initialValue?: string }) {
+  const [value, setValue] = useState(initialValue);
   return (
     <SearchBar
       value={value}
       onChange={setValue}
-      onEnter={() => {}}
-      mode={mode}
-      onModeChange={setMode}
+      placeholder="汉字, pinyin or English"
+      label="Search words"
     />
   );
 }
 
 const meta = {
-  title: "Search/SearchBar",
+  title: "Words/SearchBar",
   component: SearchBar,
-  parameters: { layout: "fullscreen" },
+  parameters: { layout: "padded" },
 } satisfies Meta<typeof SearchBar>;
 export default meta;
 
-export const Dictionary: StoryObj = { render: () => <Harness initialMode="all" /> };
-export const ByComponent: StoryObj = { render: () => <Harness initialMode="byComponent" /> };
-export const Sentence: StoryObj = { render: () => <Harness initialMode="sentence" /> };
-export const WithQuery: StoryObj = {
-  render: () => <Harness initialMode="all" initialValue="你好" />,
-};
+export const Empty: StoryObj = { render: () => <Harness /> };
+export const WithQuery: StoryObj = { render: () => <Harness initialValue="你好" /> };

@@ -54,7 +54,6 @@ function renderPage(words: string[], onOpenEntity = vi.fn()) {
         error: null,
       }}
       chars={{ chars: {}, ready: true }}
-      mnemonics={{ get: () => null, save: () => {}, clear: () => {} }}
       auth={{
         user: null,
         loading: false,
@@ -71,19 +70,17 @@ function renderPage(words: string[], onOpenEntity = vi.fn()) {
 // The card on screen: which verb is missing, read off the English.
 const answer = () => (screen.queryByText("Please answer the phone.") ? "接" : "打");
 const sentence = () =>
-  [...document.querySelectorAll(".context-sentence .context-token-hanzi")]
-    .map((n) => n.textContent)
-    .join("");
+  [...document.querySelectorAll(".sentence .zh")].map((n) => n.textContent).join("");
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("PartnersPage", () => {
   it("shows the sentence with the verb missing and the noun marked", () => {
     renderPage(["电话"]);
-    expect(sentence()).toContain("▢");
+    expect(screen.getByRole("img", { name: "missing word" })).toBeTruthy();
     expect(sentence()).not.toContain(answer());
-    expect(document.querySelector(".context-token.is-target")?.textContent).toBe("电话");
-    const options = [...document.querySelectorAll(".partner-option")].map((b) => b.textContent);
+    expect(document.querySelector(".sentence .is-gold .zh")?.textContent).toBe("电话");
+    const options = [...document.querySelectorAll(".options .zh")].map((b) => b.textContent);
     expect(options).toEqual(expect.arrayContaining(["打", "接"]));
     expect(options).toHaveLength(4);
     expect(autoSpeak).not.toHaveBeenCalled();
@@ -93,25 +90,25 @@ describe("PartnersPage", () => {
     renderPage(["电话"]);
     const right = answer();
     const other = right === "接" ? "打" : "接";
-    fireEvent.click(screen.getByText(right, { selector: ".partner-option" }));
-    expect(sentence()).not.toContain("▢");
-    expect(document.querySelector(".context-token.is-filled.is-correct")?.textContent).toBe(right);
+    fireEvent.click(screen.getByRole("button", { name: right }));
+    expect(screen.queryByRole("img", { name: "missing word" })).toBeNull();
+    expect(document.querySelector(".sentence .is-right .zh")?.textContent).toBe(right);
     expect(autoSpeak).toHaveBeenCalledWith(`${right}电话`, undefined, right);
-    expect(document.querySelector(".partner-family")?.textContent).toBe(`Also: ${other}电话`);
+    expect(document.querySelector(".also-word")?.textContent).toBe(`${other}电话`);
   });
 
   it("marks a wrong pick, reveals the right verb, and scores the round ungraded", () => {
     renderPage(["电话"]);
     const wrong = answer() === "接" ? "打" : "接";
-    fireEvent.click(screen.getByText(wrong, { selector: ".partner-option" }));
-    expect(document.querySelector(".partner-option.is-wrong")?.textContent).toBe(wrong);
-    expect(document.querySelector(".partner-option.is-reveal")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: wrong }));
+    expect(document.querySelector(".options .is-wrong .zh")?.textContent).toBe(wrong);
+    expect(document.querySelector(".options .is-right")).not.toBeNull();
     fireEvent.click(screen.getByLabelText("Tap anywhere for the next one"));
 
-    fireEvent.click(screen.getByText(answer(), { selector: ".partner-option" }));
+    fireEvent.click(screen.getByRole("button", { name: answer() }));
     fireEvent.click(screen.getByLabelText("Tap anywhere for the next one"));
     expect(screen.getByText("1 of 2 right")).toBeTruthy();
-    expect(document.querySelectorAll(".pairs-review-row .sort-pill")).toHaveLength(1);
+    expect(document.querySelectorAll(".list-row")).toHaveLength(1);
     expect(track).toHaveBeenCalledWith("game_round_end", {
       game: "partners",
       right: 1,
@@ -119,10 +116,10 @@ describe("PartnersPage", () => {
     });
   });
 
-  it("opens a word's sheet instead of advancing when a word is tapped after the pick", () => {
+  it("opens a word instead of advancing when a word is tapped after the pick", () => {
     const onOpenEntity = renderPage(["电话"]);
-    fireEvent.click(screen.getByText(answer(), { selector: ".partner-option" }));
-    fireEvent.click(document.querySelector(".context-token.is-target")!);
+    fireEvent.click(screen.getByRole("button", { name: answer() }));
+    fireEvent.click(document.querySelector(".sentence .is-gold")!);
     expect(onOpenEntity).toHaveBeenCalledWith("电话");
     expect(screen.queryByText("1 of 2 right")).toBeNull();
     expect(screen.getByLabelText("Tap anywhere for the next one")).toBeTruthy();

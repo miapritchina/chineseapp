@@ -1,4 +1,5 @@
 import type { PostHog } from "posthog-js";
+import type { Page } from "./routes";
 
 // Usage measurement (v162, ADR-0019; full free feature set since v163,
 // ADR-0020): how the owner actually uses the app vs how she thinks she
@@ -71,8 +72,8 @@ export function isOpaqueErrorEvent(e: { error?: unknown; message?: string }): bo
 }
 
 export interface SurfaceInput {
-  hash: string;
-  sentenceMode: boolean;
+  page: Page;
+  half: "words" | "components";
   gameOpen: string | null;
   reviewGame: string | null;
   reviewLaunched: boolean;
@@ -81,29 +82,30 @@ export interface SurfaceInput {
   focus: boolean;
 }
 
+// Names the pages had before v174, kept so the history stays comparable.
+const SURFACE: Record<Page, string> = {
+  words: "home",
+  practice: "review_launch",
+  read: "read",
+  cards: "flashcards",
+  classic: "classic",
+  dao: "dao",
+  sentence: "sentence",
+  stats: "stats",
+  menu: "menu",
+};
+
 // The surface the user is on, at the granularity the reorganization
 // cares about: every practice mode and game is its own surface.
 export function activeSurface(s: SurfaceInput): string {
-  if (s.hash === "#/review") {
+  if (s.page === "practice") {
     if (s.gameOpen) return `game:${s.gameOpen}`;
     if (s.reviewGame) return `game:${s.reviewGame}`;
     if (s.learn) return "learn";
     if (s.sift) return "sift";
     if (s.focus) return "focus";
     if (s.reviewLaunched) return "review";
-    return "review_launch";
   }
-  switch (s.hash) {
-    case "#/cards":
-      return "flashcards";
-    case "#/explore":
-      return "explore";
-    case "#/classic":
-      return "classic";
-    case "#/dao":
-      return "dao";
-    case "#/stats":
-      return "stats";
-  }
-  return s.sentenceMode ? "sentence" : "home";
+  if (s.page === "words" && s.half === "components") return "explore";
+  return SURFACE[s.page];
 }
