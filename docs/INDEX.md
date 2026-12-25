@@ -29,12 +29,10 @@ choice, and the consequences for one specific call.
 
 ## Design system
 
-UI reference. Tokens, type scale, component inventory.
+UI rules: principles, colour, type, building blocks.
 
 - [`design-system/INDEX.md`](design-system/INDEX.md)
 - [`design-system/DESIGN-SYSTEM.md`](design-system/DESIGN-SYSTEM.md) — full reference
-- [`design-system/design-tokens.css`](design-system/design-tokens.css) — token file
-- [`design-system/style-guide.html`](design-system/style-guide.html) — living style guide (open in a browser)
 
 ## Product specs
 

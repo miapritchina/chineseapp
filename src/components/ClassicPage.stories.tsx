@@ -28,10 +28,8 @@ const sample: ClassicData = {
   ],
 };
 
-// Fixture saved words are 你好/请/中国 → 人 and 之 render as unknown,
-// 中 (from 中国) as known/highlighted.
 const meta = {
-  title: "Pages/ClassicPage",
+  title: "Read/ClassicPage",
   component: ClassicPage,
   parameters: { layout: "fullscreen" },
   args: {

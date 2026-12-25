@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PageHeader } from "./ui/PageHeader";
+import { fitSize, zhSize, pinyinSize } from "../lib/hanzi";
 import { useCharsCtx } from "../state/contexts";
+import { EmptyState } from "./ui/EmptyState";
+import { Icon } from "./ui/Icon";
+import { PageHeader } from "./ui/PageHeader";
 import {
   buildOccurrences,
   chapterNumeral,
@@ -25,6 +28,8 @@ interface Props {
 
 const SCRIPT_KEY = "chinese.daodejingScript";
 const ALSO_IN_LIMIT = 8;
+// Characters across one row of a long phrase.
+const ROW = 5;
 
 function loadTraditional(): boolean {
   try {
@@ -37,10 +42,10 @@ function loadTraditional(): boolean {
 // 道德经 study page: Hatcher's Laozi made interactive. Each line goes
 // characters → his meaning for each → his translation → a finished mark →
 // his footnote; the chapter then repeats compactly, line over translation.
-// The chapter title opens the 9 × 9 grid of all 81.
+// The chapter title opens all 81.
 export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose }: Props) {
   const { chars } = useCharsCtx();
-  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLElement | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [gridOpen, setGridOpen] = useState(false);
   const [target, setTarget] = useState<string | null>(null);
@@ -55,11 +60,12 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
 
   const occurrences = useMemo(() => (chapters ? buildOccurrences(chapters) : null), [chapters]);
 
+  const scrollToTop = () => bodyRef.current?.scrollTo?.({ top: 0 });
   const goTo = (n: number, line: string | null = null) => {
     setPicked(n);
     setTarget(line);
     setGridOpen(false);
-    if (!line) bodyRef.current?.scrollTo?.({ top: 0 });
+    if (!line) scrollToTop();
   };
 
   useEffect(() => {
@@ -87,37 +93,62 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
 
   const lang = traditional ? "zh-Hant" : "zh-Hans";
 
-  const renderGlyph = (g: DaoGlyph) => (
+  const renderGlyph = (g: DaoGlyph, size: number) => (
     <button
       type="button"
-      className="dao-glyph"
+      className="entity"
       disabled={!chars?.[g.simp]}
       onClick={() => onOpenChar(g.simp)}
       title={`Open ${g.simp}`}
     >
-      <span className="dao-pinyin">{g.pinyin}</span>
-      <span className="dao-hanzi" lang={lang}>
+      <span className="py" style={{ ["--p" as string]: pinyinSize(size) }}>
+        {g.pinyin}
+      </span>
+      <span className="zh" lang={lang} style={zhSize(size)}>
         {traditional ? g.char : g.simp}
       </span>
+      {g.after && size > 60 && <span className="after-mark">{g.after}</span>}
     </button>
   );
+
+  // One phrase to a row; the longest one sets the size of the line.
+  const renderVerse = (line: DaoViewLine) => {
+    const phrases: DaoGlyph[][] = [[]];
+    for (const g of line.glyphs) {
+      phrases[phrases.length - 1].push(g);
+      if (g.after) phrases.push([]);
+    }
+    const rows = phrases.filter((p) => p.length > 0);
+    const longest = Math.max(...rows.map((p) => p.length));
+    const across = Math.min(ROW, Math.max(3, longest));
+    const size = fitSize("字".repeat(across), 108, across === 3 ? 349 : 349 - 10 * (across - 1));
+    return rows.map((phrase, r) => (
+      <div className={`verse-line${phrase.length === across ? "" : " is-loose"}`} key={r}>
+        {phrase.map((g, i) => (
+          <span key={i}>{renderGlyph(g, size)}</span>
+        ))}
+      </div>
+    ));
+  };
 
   const renderAlso = (g: DaoGlyph, line: DaoViewLine) => {
     const also = (occurrences?.get(g.char) ?? []).filter((o) => o.line.id !== line.id);
     if (also.length === 0) return null;
     return (
-      <details className="dao-also">
+      <details className="also">
         <summary>
           in {also.length} other {also.length === 1 ? "line" : "lines"}
         </summary>
         {also.slice(0, ALSO_IN_LIMIT).map((o) => (
           <button type="button" key={o.line.id} onClick={() => goTo(o.chapter, o.line.id)}>
-            <span className="dao-also-num">{o.chapter}</span>
-            <span lang={lang}>{lineText(o.line, traditional)}</span>
+            <span className="mut small">{o.chapter}</span>
+            <span className="zh" lang={lang} style={zhSize(24)}>
+              {lineText(o.line, traditional)}
+            </span>
           </button>
         ))}
         {also.length > ALSO_IN_LIMIT && (
-          <div className="dao-also-more">and {also.length - ALSO_IN_LIMIT} more</div>
+          <div className="mut small">and {also.length - ALSO_IN_LIMIT} more</div>
         )}
       </details>
     );
@@ -126,20 +157,13 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
   const renderLine = (line: DaoViewLine): ReactNode => {
     const done = isDone(line, marks);
     return (
-      <section className="dao-line" data-line={line.id} key={line.id}>
-        <div className="dao-verse">
-          {line.glyphs.map((g, i) => (
-            <span className="dao-verse-piece" key={i}>
-              {renderGlyph(g)}
-              {g.after && <span className="dao-punct">{g.after}</span>}
-            </span>
-          ))}
-        </div>
+      <section className="verse" data-line={line.id} key={line.id}>
+        {renderVerse(line)}
         {line.en && (
-          <ul className="dao-senses">
+          <ul className="senses">
             {line.glyphs.map((g, i) => (
               <li key={i}>
-                {renderGlyph(g)}
+                {renderGlyph(g, 50)}
                 <div>
                   <div>{g.senses}</div>
                   {renderAlso(g, line)}
@@ -153,14 +177,12 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
             <p className="dao-en">{line.en}</p>
             <button
               type="button"
-              className="dao-done"
+              className="icon done-mark"
               aria-pressed={done}
               aria-label={done ? "Finished" : "Mark as finished"}
               onClick={() => onSetDone(line.id, !done)}
             >
-              <span className="dao-seal" aria-hidden="true">
-                {done ? "✓" : ""}
-              </span>
+              <Icon name="check" size={32} />
             </button>
           </div>
         )}
@@ -170,95 +192,124 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
   };
 
   const hasEnglish = !!chapter?.lines[0].en;
-  const total = chapters?.reduce((sum, ch) => sum + ch.lines.length, 0) ?? 0;
-  const finished = chapters?.reduce((sum, ch) => sum + doneCount(ch, marks), 0) ?? 0;
+  const chapterTitle = (n: number) => (
+    <span className="zh" lang={lang} style={zhSize(28)}>
+      第{chapterNumeral(n)}章
+    </span>
+  );
 
   return (
-    <div className="review-root dao-root">
+    <section className="page" aria-label="道德经" ref={bodyRef}>
       <PageHeader
-        onBack={onClose}
-        backLabel="←"
+        onBack={gridOpen ? () => setGridOpen(false) : onClose}
         actions={
           <>
-            {chapters && (
+            {chapters && !gridOpen && (
               <button
                 type="button"
-                className="dao-title"
-                aria-expanded={gridOpen}
+                className="btn mut head-word"
                 aria-label={`Chapter ${current}. Choose a chapter`}
-                onClick={() => setGridOpen((v) => !v)}
+                onClick={() => {
+                  setGridOpen(true);
+                  scrollToTop();
+                }}
               >
-                第{chapterNumeral(current)}章
-                <span className="dao-title-caret" aria-hidden="true" />
+                {chapterTitle(current)}
               </button>
             )}
             <button
               type="button"
-              className="dao-script"
+              className="btn mut head-word"
               aria-label="Traditional characters"
               aria-pressed={traditional}
               onClick={toggleScript}
             >
-              {traditional ? "繁" : "简"}
+              <span className="zh" lang={lang} style={zhSize(26)}>
+                {traditional ? "繁" : "简"}
+              </span>
             </button>
           </>
         }
       />
-      {gridOpen && chapters && (
-        <div className="dao-grid-panel" role="dialog" aria-label="Chapters">
-          <div className="dao-grid">
-            {chapters.map((ch) => (
-              <button
-                type="button"
-                key={ch.n}
-                aria-label={`Chapter ${ch.n}, ${doneCount(ch, marks)} of ${ch.lines.length} lines finished`}
-                aria-current={ch.n === current ? "true" : undefined}
-                onClick={() => goTo(ch.n)}
-              >
-                {ch.n}
-                <span
-                  className="dao-grid-bar"
-                  style={{ width: `${(100 * doneCount(ch, marks)) / ch.lines.length}%` }}
-                />
-              </button>
-            ))}
-          </div>
-          <p className="dao-grid-total">
-            {finished} of {total} lines finished
-          </p>
-        </div>
-      )}
-      <div className="classic-body dao-body" ref={bodyRef} hidden={gridOpen}>
-        {error && <div className="empty-state">Could not load the text: {error}</div>}
-        {!chapters && !error && <div className="empty-state">Loading the Dao De Jing…</div>}
-        {chapters && chapter && (
+      <div className="page-body">
+        {error && <EmptyState title="Couldn't load the text." hint={error} />}
+        {!chapters && !error && <EmptyState title="Loading…" />}
+        {gridOpen && chapters && chapter && (
+          <>
+            <button type="button" className="continue" onClick={() => setGridOpen(false)}>
+              <span className="verse-line is-loose" lang={lang}>
+                {chapter.lines[0].glyphs.slice(0, 3).map((g, i) => (
+                  <span className="entity" key={i}>
+                    <span className="py" style={{ ["--p" as string]: pinyinSize(108) }}>
+                      {g.pinyin}
+                    </span>
+                    <span className="zh" style={zhSize(108)}>
+                      {traditional ? g.char : g.simp}
+                    </span>
+                  </span>
+                ))}
+              </span>
+              <span className="btn red">Continue chapter {current}</span>
+            </button>
+            <div className="grid chapters" role="group" aria-label="Chapters">
+              {chapters.map((ch) => {
+                const finished = doneCount(ch, marks) === ch.lines.length;
+                return (
+                  <button
+                    type="button"
+                    key={ch.n}
+                    className={finished ? "is-finished" : undefined}
+                    aria-label={`Chapter ${ch.n}${finished ? ", finished" : ""}`}
+                    aria-current={ch.n === current ? "true" : undefined}
+                    onClick={() => goTo(ch.n)}
+                  >
+                    {ch.n}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+        {!gridOpen && chapters && chapter && (
           <>
             {chapter.lines.map(renderLine)}
 
             {hasEnglish && (
-              <section className="dao-recap" aria-label="The whole chapter">
+              <section className="recap" aria-label="The whole chapter">
                 {chapter.lines.map((line) => (
-                  <div className="dao-recap-line" key={line.id}>
-                    <div className="dao-recap-zh" lang={lang}>
+                  <div key={line.id}>
+                    <div className="recap-zh" lang={lang}>
                       {lineText(line, traditional)}
                     </div>
-                    <div className="dao-recap-en">{line.en}</div>
+                    <p className="verse-en">{line.en}</p>
                   </div>
                 ))}
               </section>
             )}
 
-            <nav className="dao-turn" aria-label="Chapters nearby">
+            <nav className="row turn" aria-label="Chapters nearby">
               {current > 1 ? (
-                <button type="button" onClick={() => goTo(current - 1)}>
-                  ← <span lang={lang}>第{chapterNumeral(current - 1)}章</span>
+                <button
+                  type="button"
+                  className="row mut"
+                  aria-label={`Chapter ${current - 1}`}
+                  onClick={() => goTo(current - 1)}
+                >
+                  <Icon name="back" />
+                  {chapterTitle(current - 1)}
                 </button>
               ) : (
                 <span />
               )}
               {current < chapters.length && (
-                <button type="button" onClick={() => goTo(current + 1)}>
-                  <span lang={lang}>第{chapterNumeral(current + 1)}章</span> →
+                <button
+                  type="button"
+                  className="row mut"
+                  aria-label={`Chapter ${current + 1}`}
+                  onClick={() => goTo(current + 1)}
+                >
+                  {chapterTitle(current + 1)}
+                  <Icon name="next" />
                 </button>
               )}
             </nav>
@@ -279,6 +330,6 @@ export function DaoPage({ chapters, error, marks, onSetDone, onOpenChar, onClose
           </>
         )}
       </div>
-    </div>
+    </section>
   );
 }

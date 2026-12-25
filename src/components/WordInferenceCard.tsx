@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { Word } from "../lib/types";
 import { autoSpeak, stopSpeech } from "../lib/speech";
 import { pickGlossOptions } from "../lib/drillGen";
-import { useCharsCtx } from "../state/contexts";
+import { fitSize } from "../lib/hanzi";
+import { Entity } from "./Entity";
 
 interface Props {
   word: Word;
@@ -20,7 +21,6 @@ interface Props {
 // meaning among 4 options; the reveal shows each character as a
 // pinyin → hanzi → meaning stack (the sheet treatment).
 export function WordInferenceCard({ word, glossPool, onGotIt, onMissed, onOpenEntity }: Props) {
-  const { chars } = useCharsCtx();
   const gloss = (word.definitions || []).slice(0, 2).join("; ") || "(no dictionary entry)";
   const [options] = useState(() => pickGlossOptions(gloss, glossPool));
   const [picked, setPicked] = useState<string | null>(null);
@@ -39,113 +39,55 @@ export function WordInferenceCard({ word, glossPool, onGotIt, onMissed, onOpenEn
     else onMissed();
   };
 
+  const glyphs = [...word.word];
+
   return (
-    <div
-      className={`phonetic-tap${picked !== null ? " is-tappable" : ""}`}
-      onClick={picked !== null ? advance : undefined}
-    >
-      <div className="phonetic-tap-inner">
-        <div className="phonetic-tap-prompt">Guess the meaning</div>
-        <div
-          className={`inference-hanzi${picked !== null && onOpenEntity ? " is-explorable" : ""}`}
-          onClick={
-            picked !== null && onOpenEntity
-              ? (e) => {
-                  e.stopPropagation();
-                  onOpenEntity(word.word);
-                }
-              : undefined
-          }
-        >
-          {word.word}
-        </div>
-        {/* Pinyin shows BEFORE answering (owner request, v110) — the
-            word is new, sound is fair help for guessing the meaning. */}
-        <div className="review-pinyin">{word.pinyin}</div>
-        {picked === null ? (
-          options ? (
-            <div className="inference-options">
-              {options.map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  className="inference-option"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPicked(g);
-                  }}
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
-          ) : (
-            // Pool too small for multiple choice — free recall fallback.
+    <div className="card is-left" onClick={picked !== null ? advance : undefined}>
+      <div className="gap-word">
+        {glyphs.map((c, i) => (
+          <Entity
+            key={`${c}-${i}`}
+            itemKey={c}
+            size={fitSize(word.word, 160, 341)}
+            meaning={picked !== null}
+            onTap={picked !== null ? onOpenEntity : undefined}
+          />
+        ))}
+      </div>
+      {options ? (
+        <div className="choices">
+          {options.map((g) => (
             <button
+              key={g}
               type="button"
-              className="review-btn review-btn-reveal"
+              disabled={picked !== null}
+              className={
+                picked === null ? "" : g === gloss ? "is-right" : g === picked ? "is-wrong" : "dim"
+              }
               onClick={(e) => {
                 e.stopPropagation();
-                setPicked(gloss);
+                setPicked(g);
               }}
             >
-              Reveal
+              {g}
             </button>
-          )
-        ) : (
-          <>
-            {options && (
-              <div className="inference-options">
-                {options.map((g) => {
-                  const cls =
-                    g === picked && isCorrect
-                      ? "is-correct"
-                      : g === picked
-                        ? "is-wrong"
-                        : g === gloss
-                          ? "is-reveal"
-                          : "";
-                  return (
-                    <button
-                      key={g}
-                      type="button"
-                      disabled
-                      className={`inference-option ${cls}`.trim()}
-                    >
-                      {g}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {/* Per-character breakdown — the sheet's pinyin/hanzi/meaning
-                stacks; each piece opens that character's sheet. */}
-            <div className="classic-phrase inference-breakdown">
-              {[...word.word].map((c, i) => {
-                const cd = chars?.[c];
-                return (
-                  <span
-                    className={`sheet-etym-piece${onOpenEntity ? " is-explorable" : ""}`}
-                    key={`${c}-${i}`}
-                    onClick={
-                      onOpenEntity
-                        ? (e) => {
-                            e.stopPropagation();
-                            onOpenEntity(c);
-                          }
-                        : undefined
-                    }
-                  >
-                    <span className="sheet-etym-piece-pinyin">{cd?.pinyin ?? ""}</span>
-                    <span className="sheet-etym-glyph">{c}</span>
-                    <span className="sheet-etym-piece-meaning">{cd?.definitions?.[0] ?? ""}</span>
-                  </span>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </div>
+          ))}
+        </div>
+      ) : picked === null ? (
+        // Pool too small for multiple choice.
+        <button
+          type="button"
+          className="btn red"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPicked(gloss);
+          }}
+        >
+          Show the meaning
+        </button>
+      ) : (
+        <p className="answer is-long">{gloss}</p>
+      )}
     </div>
   );
 }

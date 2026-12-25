@@ -1,119 +1,84 @@
-import type { Char, TreeNode, Word } from "./types";
+import type { Char, Component, Role } from "./types";
+import { cleanEtymologyNotes } from "./etymology";
+import { firstReading } from "./speech";
+import { tidyGloss } from "./gloss";
 
-export const CHARACTERLESS = "◎";
-export const MAX_TREE_DEPTH = 5;
+// A piece of a character that is not a character itself.
+const CHARACTERLESS = "◎";
+const MAX_DEPTH = 5;
+// Layout units each level needs, and what the page has room for.
+const LEVEL_WIDTH = [100, 80, 64, 60];
+const TREE_WIDTH = 377;
+// Below this the characters get too small to share a line.
+const MIN_SCALE = 0.72;
+// A longer origin note reads better under the tree than inside it.
+const SHORT_NOTE = 44;
 
-export const ROLE_LABEL: Record<string, string> = {
-  iconic: "Iconic",
-  meaning: "Meaning",
-  sound: "Sound",
-  simplified: "Simplified",
-  deleted: "Deleted",
-  unknown: "Component",
-};
+export interface TreeNode {
+  char: string;
+  role: Role | null;
+  pinyin: string;
+  gloss: string;
+  note: string;
+  children: TreeNode[];
+}
 
-function buildCharNode(
+const firstGloss = (s: string) => tidyGloss(s.split(";")[0] ?? "").replace(/^\((.*)\)$/, "$1");
+
+export function buildTree(
   char: string,
-  role: TreeNode["role"],
   chars: Record<string, Char>,
-  depth = 0,
-  ancestors = new Set<string>(),
+  piece?: Component,
+  above: string[] = [],
 ): TreeNode {
-  if (ancestors.has(char) || depth > MAX_TREE_DEPTH) {
-    return { char, role, depth, children: [] };
-  }
-  const next = new Set(ancestors);
-  next.add(char);
-
-  const c = chars[char];
-  const node: TreeNode = { char, role, depth, children: [] };
-  if (!c?.hasEtymology) return node;
-
-  for (const comp of c.components) {
-    // Keep CHARACTERLESS (◎) components — they convey real structure (e.g.
-    // 事's ◎ owns strokes 0-3 + 7, with the hand 又 owning 4-6). Skipping
-    // them hid the second component entirely. The click handler still
-    // refuses to open ◎ since there's no etymology to drill into.
-    const child = buildCharNode(comp.char, comp.type || "unknown", chars, depth + 1, next);
-    child.fragment = comp.fragment;
-    child.compPinyin = comp.pinyin;
-    child.compDef = comp.definition;
-    child.compHint = comp.hint;
-    node.children.push(child);
-  }
-  return node;
-}
-
-export function buildCharTree(char: string, chars: Record<string, Char>): TreeNode {
-  return buildCharNode(char, "iconic", chars);
-}
-
-export function buildWordTree(w: Word, chars: Record<string, Char>): TreeNode {
-  if (w.chars.length === 1) return buildCharTree(w.chars[0], chars);
+  const data = chars[char];
+  const deeper = !!data?.hasEtymology && above.length < MAX_DEPTH;
+  const path = [...above, char];
   return {
-    char: w.simp,
-    role: "word",
-    depth: 0,
-    isWord: true,
-    pinyin: w.pinyin,
-    gloss: w.definitions?.[0] || "",
-    children: w.chars.map((ch) => {
-      const sub = buildCharTree(ch, chars);
-      sub.depth = 1;
-      return sub;
-    }),
+    char,
+    role: piece?.type ?? null,
+    pinyin: firstReading(piece?.pinyin || data?.pinyin || ""),
+    gloss: firstGloss(piece?.definition || data?.definitions?.[0] || ""),
+    note: piece?.hint || cleanEtymologyNotes(data?.notes).replace(/^Origin unclear\.$/, ""),
+    children: deeper
+      ? data.components
+          .filter((c) => c.char && c.char !== CHARACTERLESS && !path.includes(c.char))
+          .map((c) => buildTree(c.char, chars, c, path))
+      : [],
   };
 }
 
-export function walkTree(node: TreeNode, fn: (n: TreeNode) => void): void {
-  fn(node);
-  for (const c of node.children) walkTree(c, fn);
+export function treeWidth(node: TreeNode, depth = 0): number {
+  const own = LEVEL_WIDTH[Math.min(depth, LEVEL_WIDTH.length - 1)];
+  return Math.max(
+    own,
+    node.children.reduce((sum, c) => sum + treeWidth(c, depth + 1), 0),
+  );
 }
 
-// For a stroke at index `idx` in the parent, return the role color of whichever
-// child component owns that stroke (per chinese-lexicon's `fragment` ranges),
-// or the parent's own role if no child claims it.
-//
-// Split-tinting only applies when the node's role is "iconic" (the default for
-// the top of a tree — the character has no phonosemantic role w.r.t. anything
-// above). For nodes with a specific role (meaning, sound, simplified, deleted,
-// unknown), we paint solidly in that role so the strokes match the card's
-// border + label. The internal sub-decomposition is visible via child cards
-// below the node, not by smearing it across the parent's strokes — otherwise
-// you get a green-bordered "MEANING" card whose strokes are all blue (as 兮
-// in 超市 looked before this fix).
-export function strokeRoleForIndex(node: TreeNode, idx: number, totalStrokes: number): string {
-  if (node.role === "iconic") {
-    for (const child of node.children || []) {
-      if (fragmentContains(child.fragment, idx, totalStrokes)) {
-        return child.role || "unknown";
-      }
-    }
-  }
-  return node.role || "unknown";
+export interface TreeLayout {
+  // One tree under the other when they don't fit side by side.
+  stacked: boolean;
+  scale: number;
 }
 
-// chinese-lexicon's fragment arrays encode disjoint ranges:
-//   even length: [s0, e0, s1, e1, …]   pairs of [start, end) ranges
-//   odd length:  [s0, e0, …, sN]       last value starts a range to total
-// `-1` is a sentinel meaning "to the end" — used both as start and end.
-// Examples:
-//   [3]              → strokes 3..end           (e.g. 好's 子)
-//   [4, 7]           → strokes 4..6             (事's 又)
-//   [0, 2, 6]        → strokes 0..1 ∪ 6..end    (园's 囗 with 7 total)
-//   [0, 2, -1]       → strokes 0..1 ∪ -1..end   ≡ {0, 1, last}
-//   [0, 4, 7]        → strokes 0..3 ∪ 7..end    (事's ◎ with 8 total)
-function fragmentContains(
-  fragment: number[] | null | undefined,
-  idx: number,
-  total: number,
-): boolean {
-  if (!Array.isArray(fragment) || fragment.length === 0) return false;
-  const resolve = (v: number) => (v === -1 ? total : v);
-  for (let i = 0; i < fragment.length; i += 2) {
-    const start = resolve(fragment[i]);
-    const end = i + 1 < fragment.length ? resolve(fragment[i + 1]) : total;
-    if (idx >= start && idx < end) return true;
-  }
-  return false;
+export function layoutTrees(roots: TreeNode[]): TreeLayout {
+  const widths = roots.map((r) => treeWidth(r));
+  const together = TREE_WIDTH / widths.reduce((a, b) => a + b, 0);
+  if (together >= MIN_SCALE) return { stacked: false, scale: Math.min(1, together) };
+  return { stacked: true, scale: Math.min(1, TREE_WIDTH / Math.max(...widths)) };
+}
+
+export const noteFitsInTree = (node: TreeNode) =>
+  node.children.length === 0 && node.note.length <= SHORT_NOTE;
+
+// Notes too long for the tree, one per character.
+export function longNotes(roots: TreeNode[]): TreeNode[] {
+  const out = new Map<string, TreeNode>();
+  const visit = (n: TreeNode) => {
+    if (n.note && !noteFitsInTree(n) && !out.has(n.char)) out.set(n.char, n);
+    n.children.forEach(visit);
+  };
+  roots.forEach(visit);
+  return [...out.values()];
 }

@@ -45,8 +45,22 @@ export const CHARS: Record<string, Char> = {
     notes: "",
     hasEtymology: true,
     components: [
-      { char: "讠", type: "meaning", pinyin: "yán", definition: "speech", hint: "", fragment: [0, 2] },
-      { char: "青", type: "sound", pinyin: "qīng", definition: "green/blue", hint: "", fragment: [2] },
+      {
+        char: "讠",
+        type: "meaning",
+        pinyin: "yán",
+        definition: "speech",
+        hint: "",
+        fragment: [0, 2],
+      },
+      {
+        char: "青",
+        type: "sound",
+        pinyin: "qīng",
+        definition: "green/blue",
+        hint: "",
+        fragment: [2],
+      },
     ],
   },
   你: {
@@ -57,8 +71,22 @@ export const CHARS: Record<string, Char> = {
     notes: "",
     hasEtymology: true,
     components: [
-      { char: "亻", type: "meaning", pinyin: "rén", definition: "person", hint: "", fragment: [0, 2] },
-      { char: "尔", type: "sound", pinyin: "ěr", definition: "you (archaic)", hint: "", fragment: [2] },
+      {
+        char: "亻",
+        type: "meaning",
+        pinyin: "rén",
+        definition: "person",
+        hint: "",
+        fragment: [0, 2],
+      },
+      {
+        char: "尔",
+        type: "sound",
+        pinyin: "ěr",
+        definition: "you (archaic)",
+        hint: "",
+        fragment: [2],
+      },
     ],
   },
   好: {
@@ -69,7 +97,14 @@ export const CHARS: Record<string, Char> = {
     notes: "",
     hasEtymology: true,
     components: [
-      { char: "女", type: "meaning", pinyin: "nǚ", definition: "woman", hint: "", fragment: [0, 3] },
+      {
+        char: "女",
+        type: "meaning",
+        pinyin: "nǚ",
+        definition: "woman",
+        hint: "",
+        fragment: [0, 3],
+      },
       { char: "子", type: "meaning", pinyin: "zǐ", definition: "child", hint: "", fragment: [3] },
     ],
   },
@@ -122,13 +157,12 @@ export const providerProps = {
     setStatus: () => {},
   },
   dict: {
-    findWord: (k: string) => WORDS[k] ?? null,
+    findWord: (k: string): Word | null => WORDS[k] ?? null,
     ensureCached: async () => {},
     search: async () => Object.values(WORDS),
     error: null,
   },
   chars: { chars: CHARS, ready: true },
-  mnemonics: { get: () => null, save: () => {}, clear: () => {} },
   auth: {
     user: null,
     loading: false,

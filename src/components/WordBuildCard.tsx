@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import type { Word } from "../lib/types";
 import { autoSpeak, stopSpeech } from "../lib/speech";
 import { buildWordTray } from "../lib/drillGen";
+import { fitSize, zhSize } from "../lib/hanzi";
+import { useResolvedDefs } from "../hooks/useResolvedDefs";
 import { Entity } from "./Entity";
+import { EmptyState } from "./ui/EmptyState";
+import { Gloss } from "./ui/Gloss";
 
 interface Props {
   word: Word;
@@ -32,15 +36,9 @@ export function WordBuildCard({ word, savedWords, onGotIt, onMissed, onOpenEntit
   }, [done, word.word]);
   useEffect(() => () => stopSpeech(), []);
 
-  if (!task) {
-    return (
-      <div className="phonetic-tap">
-        <div className="phonetic-tap-prompt">Not enough material for this word yet. Tap Skip.</div>
-      </div>
-    );
-  }
+  const defs = useResolvedDefs(word.definitions ?? []);
 
-  const gloss = (word.definitions || []).slice(0, 2).join("; ");
+  if (!task) return <EmptyState title="Not enough material for this word yet." />;
 
   const tapChip = (i: number) => {
     if (done || used.has(i)) return;
@@ -60,69 +58,47 @@ export function WordBuildCard({ word, savedWords, onGotIt, onMissed, onOpenEntit
     else onMissed();
   };
 
+  const size = fitSize(word.word, 150, 341);
+
   return (
-    <div
-      className={`phonetic-tap${done ? " is-tappable" : ""}`}
-      onClick={done ? advance : undefined}
-    >
-      <div className="phonetic-tap-inner">
-        <div className="phonetic-tap-prompt">Build it:</div>
-        <div className="reverse-gloss">{gloss || "(no dictionary entry)"}</div>
-        <div className="cloze-word">
-          {task.chars.map((c, i) =>
-            i < placed ? (
-              <span
-                key={i}
-                className={onOpenEntity ? "is-explorable" : undefined}
-                onClick={
-                  done && onOpenEntity
-                    ? (e) => {
-                        e.stopPropagation();
-                        onOpenEntity(c);
-                      }
-                    : undefined
-                }
-              >
-                {c}
-              </span>
-            ) : (
-              <span key={i} className="cloze-blank" aria-label="missing character">
-                ▢
-              </span>
-            ),
-          )}
-        </div>
-        {done && <div className="review-pinyin review-pinyin-lg">{word.pinyin}</div>}
-        {!done && (
-          <div className="phonetic-tap-row">
-            {task.tray.map((c, i) =>
-              used.has(i) ? (
-                <span key={`${c}@${i}`} className="wordbuild-used" aria-hidden="true" />
-              ) : (
-                <Entity
-                  key={`${c}@${i}`}
-                  itemKey={c}
-                  size="tiny"
-                  showPinyin={false}
-                  showMeaning={false}
-                  ariaLabel={c}
-                  className={`phonetic-tap-pick${wrongFlash === i ? " is-wrong" : ""}`}
-                  onTap={() => tapChip(i)}
-                />
-              ),
-            )}
-          </div>
-        )}
-        {done && (
-          <>
-            <div className={`phonetic-tap-feedback ${mistakes === 0 ? "" : "is-wrong"}`.trim()}>
-              {mistakes === 0
-                ? "Built clean — nice."
-                : `${mistakes} wrong tap${mistakes === 1 ? "" : "s"}.`}
-            </div>
-          </>
+    <div className="card" onClick={done ? advance : undefined}>
+      <div className="prompt">
+        <Gloss defs={defs} limit={2} />
+      </div>
+      <div className="gap-word">
+        {task.chars.map((c, i) =>
+          i < placed ? (
+            <Entity key={i} itemKey={c} size={size} onTap={done ? onOpenEntity : undefined} />
+          ) : (
+            <span
+              key={i}
+              className="gap"
+              style={zhSize(size)}
+              role="img"
+              aria-label="missing character"
+            />
+          ),
         )}
       </div>
+      {done ? (
+        <p className={`ask after ${mistakes === 0 ? "green" : "red"}`}>
+          {mistakes === 0 ? "Right" : "Not on the first try"}
+        </p>
+      ) : (
+        <div className="grid options" style={{ ["--cols" as string]: 3, ["--rg" as string]: 34 }}>
+          {task.tray.map((c, i) => (
+            <Entity
+              key={`${c}@${i}`}
+              itemKey={c}
+              size={92}
+              ariaLabel={c}
+              className={`tile${wrongFlash === i ? " is-shaking" : ""}`}
+              tone={used.has(i) ? "off" : wrongFlash === i ? "wrong" : undefined}
+              onTap={() => tapChip(i)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

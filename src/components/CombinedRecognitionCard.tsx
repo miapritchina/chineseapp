@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Word, Char } from "../lib/types";
 import type { RatingName } from "../lib/fsrs";
-import { autoSpeak, speak, stopSpeech } from "../lib/speech";
+import { autoSpeak, stopSpeech } from "../lib/speech";
 import { useResolvedDefs } from "../hooks/useResolvedDefs";
 import { GradeButtons } from "./ui/GradeButtons";
+import { fitSize } from "../lib/hanzi";
+import { Gloss } from "./ui/Gloss";
 import { Entity } from "./Entity";
 
 interface Props {
@@ -39,7 +41,6 @@ export function CombinedRecognitionCard({
 
   const pinyin = word?.pinyin ?? charData?.pinyin ?? "";
   const defs = useResolvedDefs(word ? word.definitions || [] : charData?.definitions || []);
-  const gloss = defs.slice(0, 3).join("; ");
 
   // Speak the answer on reveal. Stop pending speech on unmount.
   useEffect(() => {
@@ -90,61 +91,40 @@ export function CombinedRecognitionCard({
 
   return (
     <div
-      className="combined-card-surface"
+      className="card"
       onClick={!revealed ? () => setRevealed(true) : undefined}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
-      role="button"
-      tabIndex={0}
+      role={revealed ? undefined : "button"}
+      tabIndex={revealed ? undefined : 0}
       onKeyDown={(e) => {
         if (!revealed && (e.key === " " || e.key === "Enter")) {
           e.preventDefault();
           setRevealed(true);
         }
       }}
-      aria-label={revealed ? "Card revealed" : "Tap anywhere to reveal"}
+      aria-label={revealed ? undefined : "Tap anywhere to reveal"}
     >
-      <div className="combined-card-stack">
-        <Entity
-          itemKey={itemKey}
-          size="hero"
-          showPinyin={false}
-          showMeaning={false}
-          ariaLabel={itemKey}
-          // Post-reveal the answer is out — tapping the glyph opens
-          // its sheet for exploring (pre-reveal it stays inert so the
-          // tap-anywhere reveal keeps working).
-          onTap={revealed && onOpenEntity ? () => onOpenEntity(itemKey) : undefined}
-        />
-        {revealed && (
-          <>
-            <div className="review-pinyin review-pinyin-lg">{pinyin}</div>
-            <div className="review-gloss">{gloss || "(no dictionary entry)"}</div>
-            <button
-              type="button"
-              className="review-tap-replay combined-replay"
-              onClick={(e) => {
-                e.stopPropagation();
-                speak(itemKey);
-              }}
-            >
-              🔊 replay
-            </button>
-            <div className="combined-grade-block">
-              <div className="combined-grade-label">Meaning</div>
-              <div className="combined-grade-row">
-                <GradeButtons picked={meaningGrade} onPick={pickMeaning} />
-              </div>
-            </div>
-            <div className="combined-grade-block">
-              <div className="combined-grade-label">Sound</div>
-              <div className="combined-grade-row">
-                <GradeButtons picked={soundGrade} onPick={pickSound} />
-              </div>
-            </div>
-          </>
-        )}
-      </div>
+      <Entity
+        itemKey={itemKey}
+        size={fitSize(itemKey, 330)}
+        pinyin="none"
+        // Until the answer is out a tap on the character is a tap on the
+        // card.
+        onTap={revealed ? onOpenEntity : undefined}
+      />
+      {revealed && (
+        <>
+          <div className="recall">
+            <span className="py">{pinyin}</span>
+            <GradeButtons label="Sound" picked={soundGrade} onPick={pickSound} />
+          </div>
+          <div className="recall">
+            <Gloss defs={defs} limit={4} />
+            <GradeButtons label="Meaning" picked={meaningGrade} onPick={pickMeaning} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

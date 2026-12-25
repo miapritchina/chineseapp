@@ -7,7 +7,7 @@ import { DrillHelp } from "./DrillHelp";
 import { HanziGlyph, type HanziGlyphHandle } from "./HanziGlyph";
 
 describe("GradeButtons", () => {
-  it("renders Again/Good/Easy and fires onPick + stops propagation", () => {
+  it("offers the same three words everywhere and stops propagation", () => {
     const onPick = vi.fn();
     const onParent = vi.fn();
     render(
@@ -15,55 +15,44 @@ describe("GradeButtons", () => {
         <GradeButtons onPick={onPick} />
       </div>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Know" }));
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Forgot",
+      "Knew it",
+      "Confident",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Knew it" }));
     expect(onPick).toHaveBeenCalledWith("Good");
     expect(onParent).not.toHaveBeenCalled();
   });
 
-  it("locked: click bubbles and does not record a grade", () => {
+  it("two: only Forgot and Knew it", () => {
     const onPick = vi.fn();
-    const onParent = vi.fn();
-    render(
-      <div onClick={onParent}>
-        <GradeButtons onPick={onPick} locked />
-      </div>,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Confident" }));
-    expect(onPick).not.toHaveBeenCalled();
-    expect(onParent).toHaveBeenCalledTimes(1);
+    render(<GradeButtons two onPick={onPick} />);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Forgot" }));
+    expect(onPick).toHaveBeenCalledWith("Again");
   });
 
-  it("marks the picked rating and honors custom labels", () => {
-    render(
-      <GradeButtons
-        onPick={() => {}}
-        picked="Again"
-        labels={{ Again: "Need work", Good: "Knew most", Easy: "Knew all" }}
-      />,
-    );
-    const again = screen.getByRole("button", { name: "Need work" });
-    expect(again.className).toContain("is-picked");
-    expect(again.className).toContain("review-btn-again");
-    expect(screen.getByRole("button", { name: "Knew all" })).toBeTruthy();
+  it("marks the picked rating", () => {
+    render(<GradeButtons onPick={() => {}} picked="Easy" />);
+    const pressed = screen.getAllByRole("button", { pressed: true });
+    expect(pressed.map((b) => b.textContent)).toEqual(["Confident"]);
   });
 });
 
 describe("DrillShell", () => {
-  it("renders tag/progress/body and wires back + skip", () => {
+  it("wires back + skip and shows no title or counter", () => {
     const onClose = vi.fn();
     const onSkip = vi.fn();
     render(
-      <DrillShell tag="Word" progressIndex={2} total={8} onClose={onClose} onSkip={onSkip}>
+      <DrillShell label="Recognition" onClose={onClose} onSkip={onSkip}>
         <div>body</div>
       </DrillShell>,
     );
-    expect(screen.getByText("Word")).toBeTruthy();
-    expect(screen.getByText("2 / 8")).toBeTruthy();
-    expect(screen.getByText("body")).toBeTruthy();
-    const bar = screen.getByRole("progressbar");
-    expect(bar.getAttribute("aria-valuenow")).toBe("1");
-    expect(bar.getAttribute("aria-valuemax")).toBe("8");
-    fireEvent.click(screen.getByRole("button", { name: "← Done" }));
+    expect(screen.getByRole("region", { name: "Recognition" })).toBeTruthy();
+    expect(screen.queryByText("Recognition")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onSkip).toHaveBeenCalledTimes(1);
@@ -88,9 +77,7 @@ describe("DrillHelp", () => {
   it("renders inside a PageHeader-style DrillShell and toggles", () => {
     render(
       <DrillShell
-        tag="Word"
-        progressIndex={1}
-        total={4}
+        label="Recognition"
         onClose={() => {}}
         onSkip={() => {}}
         help="Tap the card to reveal pinyin and meaning."
@@ -125,7 +112,7 @@ describe("HanziGlyph", () => {
 
   it("animate: paints a text fallback when HanziWriter is absent", () => {
     const { container } = render(<HanziGlyph char="好" mode="animate" />);
-    const fb = container.querySelector(".sheet-glyph-fallback");
+    const fb = container.querySelector(".zh");
     expect(fb?.textContent).toBe("好");
   });
 

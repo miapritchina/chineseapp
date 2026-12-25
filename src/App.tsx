@@ -8,42 +8,29 @@ import { useModalStack, parseHash } from "./hooks/useModalStack";
 import { useAuth } from "./hooks/useAuth";
 import { useReview } from "./hooks/useReview";
 import { usePhoneticComponents, type PhoneticComponent } from "./hooks/usePhoneticComponents";
-import { useMnemonics } from "./hooks/useMnemonics";
 import { useWordInference } from "./hooks/useWordInference";
 import { useSanzijing } from "./hooks/useSanzijing";
 import { useClassicProgress } from "./hooks/useClassicProgress";
 import { useAutoImport } from "./hooks/useAutoImport";
 import { supabase, wakeUp } from "./lib/supabase";
 
-import { SearchBar } from "./components/SearchBar";
-import { searchByComponent } from "./lib/componentSearch";
-import { SavedShelf } from "./components/SavedShelf";
-import { GamesBar } from "./components/GamesBar";
 import { GameRoundEnd } from "./components/GameRoundEnd";
 import { PullToRefresh } from "./components/PullToRefresh";
-import { ResultsList } from "./components/ResultsList";
-import { TreeModal } from "./components/TreeModal";
-import { EntitySheet } from "./components/EntitySheet";
-import { AuthButton } from "./components/AuthButton";
+import { EntityPage } from "./components/EntityPage";
+import { MenuPage } from "./components/MenuPage";
+import { PracticePage, type GameId, type WordDeck } from "./components/PracticePage";
+import { ReadPage } from "./components/ReadPage";
+import { TabBar } from "./components/TabBar";
+import { WordsPage } from "./components/WordsPage";
 import { SignInModal } from "./components/SignInModal";
-import { HamburgerMenu } from "./components/HamburgerMenu";
 import { BugReportModal } from "./components/BugReportModal";
-import { BugReportButton } from "./components/BugReportButton";
 import { buildBugContext } from "./lib/bugReport";
 import { ReviewPage } from "./components/ReviewPage";
 import { FlashcardsPage } from "./components/FlashcardsPage";
 import { flashcardDeck } from "./lib/flashcards";
-import { ComponentTable } from "./components/ComponentTable";
-import { ExplorePage, type ExploreFocus } from "./components/ExplorePage";
 import { ClassicPage } from "./components/ClassicPage";
 import { DaoRoute } from "./components/DaoRoute";
-import {
-  ReviewLaunch,
-  ALL_FACET_OPTIONS,
-  loadSettings,
-  loadStartSettings,
-  type ReviewSettings,
-} from "./components/ReviewLaunch";
+import { loadSettings, loadStartSettings, type ReviewSettings } from "./lib/reviewSettings";
 import { LearnPage } from "./components/LearnPage";
 import { SiftPage } from "./components/SiftPage";
 import { FocusPage } from "./components/FocusPage";
@@ -69,7 +56,15 @@ import { siftDayKey, siftPool } from "./lib/sift";
 import { problemWords, problemChars, FOCUS_POOL } from "./lib/focus";
 import { activeSurface, setSurface, startAnalytics, track } from "./lib/analytics";
 import { buildClusters, shuffle } from "./lib/drillGen";
-import { ensureAllFontFaces, ensureFontFace, fontById, nextFontId } from "./lib/fonts";
+import {
+  ensureAllFontFaces,
+  ensureFontFace,
+  fontById,
+  loadFontId,
+  nextFontId,
+  saveFontId,
+} from "./lib/fonts";
+import { HASH, PARENT, isComponentsHash, pageFromHash } from "./lib/routes";
 import { isDue } from "./lib/fsrs";
 import { planFlow, LEARN_STAGE_COUNT, type FlowStage } from "./lib/flow";
 import { prefetchSpeech, setAutoSpeakEnabled } from "./lib/speech";
@@ -81,32 +76,26 @@ const SWEEP_GAME_SIZE = 12;
 const NEW_WORDS_ROUND = 15;
 // Flashcards whose audio is fetched before the deck is even opened.
 const FLASHCARD_AUDIO_WARM = 3;
-// Build label shown in the hamburger menu + stamped on every bug report.
-const APP_VERSION = "chinese v173";
+// Words in one Learn lesson.
+const LEARN_WORD_COUNT = 30;
+// Build label shown at the foot of the menu + stamped on every bug report.
+const APP_VERSION = "chinese v174";
 
 export function App() {
   const dict = useDictionary();
   const charsData = useChars();
   const auth = useAuth();
   const saved = useSaved({ userId: auth.user?.id ?? null });
-  const { stack, push, pop, close, clear } = useModalStack();
+  const { stack, push, pop, close } = useModalStack();
 
+  const page = useUIStore((s) => s.page);
+  const setPage = useUIStore((s) => s.setPage);
+  const half = useUIStore((s) => s.half);
+  const setHalf = useUIStore((s) => s.setHalf);
   const query = useUIStore((s) => s.query);
-  const setQuery = useUIStore((s) => s.setQuery);
   const debouncedQuery = useUIStore((s) => s.debouncedQuery);
   const setDebouncedQuery = useUIStore((s) => s.setDebouncedQuery);
-  const searchMode = useUIStore((s) => s.searchMode);
-  const setSearchMode = useUIStore((s) => s.setSearchMode);
-  const searching = useUIStore((s) => s.searching);
   const setSearching = useUIStore((s) => s.setSearching);
-  const showReview = useUIStore((s) => s.showReview);
-  const setShowReview = useUIStore((s) => s.setShowReview);
-  const showExplore = useUIStore((s) => s.showExplore);
-  const setShowExplore = useUIStore((s) => s.setShowExplore);
-  const showClassic = useUIStore((s) => s.showClassic);
-  const setShowClassic = useUIStore((s) => s.setShowClassic);
-  const showDao = useUIStore((s) => s.showDao);
-  const setShowDao = useUIStore((s) => s.setShowDao);
   const showSignIn = useUIStore((s) => s.showSignIn);
   const setShowSignIn = useUIStore((s) => s.setShowSignIn);
   const showBugReport = useUIStore((s) => s.showBugReport);
@@ -122,7 +111,6 @@ export function App() {
   const phonetics = usePhoneticComponents();
   const classic = useSanzijing();
   const classicProgress = useClassicProgress(auth.user?.id ?? null);
-  const mnemonics = useMnemonics({ userId: auth.user?.id ?? null });
 
   const reviewState = useReview({
     userId: auth.user?.id ?? null,
@@ -170,17 +158,6 @@ export function App() {
         return m.card.stability ?? 0;
       }),
     [saved.savedList, reviewState.cards],
-  );
-
-  // Stats page (v115): routed via #/stats like the other full pages.
-  const [showStats, setShowStats] = useState<boolean>(
-    () => typeof window !== "undefined" && window.location.hash === "#/stats",
-  );
-
-  // Flashcards / Browse (v144): low-pressure flip deck, routed via
-  // #/cards like the other full pages.
-  const [showCards, setShowCards] = useState<boolean>(
-    () => typeof window !== "undefined" && window.location.hash === "#/cards",
   );
 
   // Sift mode (v113): the active triage deck; null = not sifting.
@@ -287,17 +264,6 @@ export function App() {
     );
   }, [saved.savedList, reviewState.cards, weakness, siftKept]);
 
-  // Stats page material (v115): words with anything due right now
-  // (unlike siftableWords, today's left-swipes still count as due).
-  const dueWordCount = useMemo(() => {
-    const savedSet = new Set(saved.savedList.map((s) => s.word));
-    const due = new Set<string>();
-    for (const row of reviewState.cards.values()) {
-      if (savedSet.has(row.itemKey) && isDue(row.card)) due.add(row.itemKey);
-    }
-    return due.size;
-  }, [saved.savedList, reviewState.cards]);
-
   // Flashcards deck (v144): due words first (weakest first), then the
   // weakest not-yet-due words as filler — see lib/flashcards.ts. Uses
   // the same weakness map and word-kind due check as Sift/Stats.
@@ -332,20 +298,22 @@ export function App() {
     [saved.savedList, phonetics.byChar],
   );
 
-  // Per-facet due counts (v139): off the launch screen, onto Stats.
-  const facetDueCounts = useMemo<Record<string, number>>(
-    () => ({
-      ...dueCards.reduce<Record<string, number>>((acc, c) => {
-        const f = c.facet === "recognition" ? "meaningRecognition" : c.facet;
-        acc[f] = (acc[f] || 0) + 1;
-        return acc;
-      }, {}),
-      wordInference: inferenceWords.length,
-      clusterRecall: clusters.length,
-      familySweep: sweepPool.length,
-    }),
-    [dueCards, inferenceWords.length, clusters.length, sweepPool.length],
-  );
+  // What Practice can start right now. A character the user never saved
+  // carries cascaded cards that no drill shows, so it doesn't count.
+  const facetCounts = useMemo<Record<string, number>>(() => {
+    const counts: Record<string, number> = { clusterRecall: clusters.length };
+    for (const c of dueCards) {
+      const isRecognition =
+        c.facet === "recognition" ||
+        c.facet === "meaningRecognition" ||
+        c.facet === "soundRecognition";
+      if (isRecognition && c.itemKind !== "word" && !saved.saved.has(c.itemKey)) continue;
+      const f = isRecognition ? "meaningRecognition" : c.facet;
+      counts[f] = (counts[f] ?? 0) + 1;
+    }
+    return counts;
+  }, [dueCards, clusters.length, saved.saved]);
+  const nextWord = dueCards.find((c) => c.itemKind === "word")?.itemKey ?? null;
 
   // Wake the Supabase project early to mask cold-start latency.
   useEffect(() => {
@@ -356,20 +324,9 @@ export function App() {
   useEffect(() => {
     setAutoSpeakEnabled(loadSettings().autoSpeak);
   }, []);
-  // Brush-form hanzi (v114): Kaiti is built into iOS/macOS, so this is
-  // Hanzi display font (v133, was the v114 brush toggle): six faces,
-  // self-hosted subsetted woff2 loaded on selection. Display pref
-  // only — localStorage, not user data. The legacy brushFont=1 pref
-  // migrates to the Kai face.
-  const [hanziFont, setHanziFont] = useState<string>(() => {
-    try {
-      const stored = localStorage.getItem("chinese.hanziFont");
-      if (stored) return stored;
-      return localStorage.getItem("chinese.brushFont") === "1" ? "kai" : "system";
-    } catch {
-      return "system";
-    }
-  });
+  // Hanzi typeface (v133). Display pref only — localStorage, not user
+  // data.
+  const [hanziFont, setHanziFont] = useState<string>(loadFontId);
   // Random font per drill card (v133): each card renders in a
   // deterministic-random face so recognition doesn't overfit one font.
   const [randomFont, setRandomFont] = useState<boolean>(() => {
@@ -382,13 +339,7 @@ export function App() {
   useEffect(() => {
     const font = fontById(hanziFont);
     ensureFontFace(font, import.meta.env.BASE_URL);
-    if (font.stack) document.documentElement.style.setProperty("--font-hanzi", font.stack);
-    else document.documentElement.style.removeProperty("--font-hanzi");
-    try {
-      localStorage.setItem("chinese.hanziFont", hanziFont);
-    } catch {
-      /* ignore */
-    }
+    document.documentElement.style.setProperty("--font-hanzi", font.stack);
   }, [hanziFont]);
   useEffect(() => {
     // Random mode needs every face resident so the per-card coverage
@@ -401,7 +352,7 @@ export function App() {
     }
   }, [randomFont]);
 
-  // --- Deep links: #/c/:char and #/w/:word open the EntitySheet. ---
+  // --- Deep links: #/c/:char and #/w/:word open the word page. ---
   const stackRef = useRef(stack);
   stackRef.current = stack;
   const deepLinkDepsRef = useRef({ ensureCached: dict.ensureCached, push });
@@ -413,19 +364,16 @@ export function App() {
     else pushEntry(entry);
   }).current;
 
-  // Launch screen state. null = haven't started yet.
+  // The running review session's settings; null = none.
   const [reviewLaunched, setReviewLaunched] = useState<ReviewSettings | null>(null);
-  // "Explore from here" target handed from the EntitySheet.
-  const [exploreFocus, setExploreFocus] = useState<ExploreFocus | null>(null);
   // Learn mode (v110): the active lesson's words; null = no lesson.
   const [learnWords, setLearnWords] = useState<string[] | null>(null);
-  // Games (v116): pure play. Launched from the home page since v161 —
-  // they open on #/review and closing goes straight back home.
+  // Games (v116): pure play, over the Practice page.
   const [gameOpen, setGameOpen] = useState<
     "forge" | "pairs" | "chain" | "context" | "partners" | null
   >(null);
   // New words / Family sweep run inside ReviewPage; this marks such a
-  // session as a home-launched game so closing it returns home too.
+  // session as a game.
   const [reviewGame, setReviewGame] = useState<"newWords" | "sweep" | null>(null);
   const [newWordsRound, setNewWordsRound] = useState({ n: 0, right: 0, answered: 0, over: false });
   const startNewWordsRound = () => {
@@ -477,54 +425,50 @@ export function App() {
     if (next) openStage(next);
   };
   const cancelFlow = () => setFlowQueue([]);
+  // Whether the browser has a page of ours to go back to.
+  const navigatedRef = useRef(false);
   // Track full-screen pages via URL hash + route #/c, #/w deep links.
   useEffect(() => {
     const onHash = () => {
-      setShowReview(window.location.hash === "#/review");
-      setShowExplore(window.location.hash === "#/explore");
-      setShowClassic(window.location.hash === "#/classic");
-      setShowDao(window.location.hash === "#/dao");
-      setShowStats(window.location.hash === "#/stats");
-      setShowCards(window.location.hash === "#/cards");
-      if (window.location.hash === "#/sentence") {
-        setSearchMode("sentence");
-        history.replaceState(history.state, "", location.pathname + location.search);
+      const entry = parseHash();
+      if (entry) {
+        // Closing one of several open word pages lands here too: the page
+        // underneath stays.
+        const inStack = stackRef.current.some((e) => e.kind === entry.kind && e.key === entry.key);
+        if (!inStack) openFromHash(entry);
+        return;
       }
-      if (window.location.hash !== "#/review") {
+      const { hash } = window.location;
+      if (isComponentsHash(hash)) setHalf("components");
+      const next = pageFromHash(hash);
+      if (next !== useUIStore.getState().page) navigatedRef.current = true;
+      setPage(next);
+      if (next !== "practice") {
         setReviewLaunched(null);
         setLearnWords(null);
         setSiftWords(null);
+        setFocusWords(null);
         setFlowQueue([]);
         setGameOpen(null);
         setReviewGame(null);
       }
-      const entry = parseHash();
-      if (entry) {
-        const inStack = stackRef.current.some(
-          (e) => e.kind === entry.kind && e.key === entry.key && e.view !== "tree",
-        );
-        if (!inStack) openFromHash(entry);
-      }
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
-  }, [openFromHash, setShowReview, setShowExplore, setShowClassic, setShowDao, setSearchMode]);
+  }, [openFromHash, setPage, setHalf]);
 
-  const playGame = (start: () => void) => {
-    start();
-    window.location.hash = "#/review";
-  };
+  // The tabs scroll the document; every other page opens over its tab.
+  const tab = (page === "stats" ? "words" : PARENT[page]) ?? page;
+  const tabRef = useRef(tab);
+  useEffect(() => {
+    if (tabRef.current === tab) return;
+    tabRef.current = tab;
+    window.scrollTo(0, 0);
+  }, [tab]);
 
-  const closeHashPage = (target: string) => {
-    if (window.location.hash === target) history.back();
-    else {
-      if (target === "#/review") setShowReview(false);
-      if (target === "#/explore") setShowExplore(false);
-      if (target === "#/classic") setShowClassic(false);
-      if (target === "#/dao") setShowDao(false);
-      if (target === "#/stats") setShowStats(false);
-      if (target === "#/cards") setShowCards(false);
-    }
+  const closePage = () => {
+    if (navigatedRef.current) history.back();
+    else location.replace(HASH[PARENT[page] ?? "words"]);
   };
 
   // Close sign-in once a session lands.
@@ -541,20 +485,8 @@ export function App() {
   }, [auth.user?.id]);
 
   const surface = activeSurface({
-    hash: showReview
-      ? "#/review"
-      : showCards
-        ? "#/cards"
-        : showExplore
-          ? "#/explore"
-          : showClassic
-            ? "#/classic"
-            : showDao
-              ? "#/dao"
-              : showStats
-                ? "#/stats"
-                : "",
-    sentenceMode: searchMode === "sentence",
+    page,
+    half,
     gameOpen,
     reviewGame,
     reviewLaunched: !!reviewLaunched,
@@ -578,8 +510,8 @@ export function App() {
 
   useEffect(() => {
     const q = debouncedQuery.trim();
-    if (q && searchMode !== "sentence") track("search", { query: q, mode: searchMode });
-  }, [debouncedQuery, searchMode]);
+    if (q) track("search", { query: q, mode: half === "components" ? "byComponent" : "all" });
+  }, [debouncedQuery, half]);
 
   // Debounce search input.
   const searchTimer = useRef<number | null>(null);
@@ -593,33 +525,15 @@ export function App() {
     };
   }, [query, setDebouncedQuery]);
 
-  // Run search when the debounced query / mode changes.
+  // Search the dictionary; the Components half filters its own grid.
   useEffect(() => {
     let cancelled = false;
-    if (searchMode === "sentence" || !debouncedQuery.trim()) {
+    if (half === "components" || !debouncedQuery.trim()) {
       setSearchResults([]);
       setSearching(false);
       return;
     }
     setSearching(true);
-
-    if (searchMode === "byComponent") {
-      const matches = searchByComponent(
-        debouncedQuery,
-        saved.savedList.map((s) => s.word),
-        charsData.chars,
-      );
-      (async () => {
-        if (matches.length > 0) await dict.ensureCached(matches);
-        if (cancelled) return;
-        const hydrated = matches.map((w) => dict.findWord(w)).filter((w): w is Word => !!w);
-        setSearchResults(hydrated);
-        setSearching(false);
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }
 
     (async () => {
       const rows = await dict.search(debouncedQuery);
@@ -635,16 +549,7 @@ export function App() {
     // refs only so this effect doesn't tear down + restart the
     // in-flight search on every render — that caused a "searches
     // forever" hang on a real user.
-  }, [
-    debouncedQuery,
-    searchMode,
-    saved.savedList,
-    charsData.chars,
-    dict.search,
-    dict.ensureCached,
-    dict.findWord,
-    setSearching,
-  ]);
+  }, [debouncedQuery, half, dict.search, setSearching]);
 
   // Pre-hydrate saved words so the shelf renders without per-card flicker.
   useEffect(() => {
@@ -664,13 +569,6 @@ export function App() {
   }, [openFromHash]);
 
   useAutoImport({ saved, authLoading: auth.loading });
-
-  const handleEnter = () => {
-    if (searchMode === "sentence") return;
-    if (searchResults.length > 0) {
-      void openWord(searchResults[0].word);
-    }
-  };
 
   const shareMyWords = () => {
     if (saved.savedList.length === 0) {
@@ -743,10 +641,14 @@ export function App() {
     push({ kind: "char", key: char });
   };
 
-  const top = stack[stack.length - 1];
-  const topWord = top?.kind === "word" ? dict.findWord(top.key) : null;
+  const openEntity = (key: string) => {
+    if ([...key].length > 1) void openWord(key);
+    else openChar(key);
+  };
 
-  // Reading a saved item's sheet counts as a partial repetition
+  const top = stack[stack.length - 1];
+
+  // Reading a saved item's page counts as a partial repetition
   // (v108): a small capped schedule credit, throttled to once per
   // item per day — browsing is study, just not a full answer. NOT
   // during a review session (v110): exploring the current card would
@@ -754,10 +656,37 @@ export function App() {
   // it was graded.
   useEffect(() => {
     if (reviewLaunched) return;
-    if (!top || top.view === "tree") return;
+    if (!top) return;
     if (!saved.saved.has(top.key)) return;
     creditPassiveView(top.key);
   }, [top, saved.saved, creditPassiveView, reviewLaunched]);
+
+  const closeGame = () => {
+    setGameOpen(null);
+    setReviewGame(null);
+    setReviewLaunched(null);
+  };
+  const play = (game: GameId) => {
+    if (game === "newWords") startNewWordsRound();
+    else if (game === "sweep") {
+      setSweepBatch(shuffle(sweepPool).slice(0, SWEEP_GAME_SIZE));
+      setReviewGame("sweep");
+      setReviewLaunched({
+        ...loadStartSettings(),
+        enabledFacets: ["familySweep"],
+        sessionSize: null,
+      });
+    } else setGameOpen(game);
+  };
+  const openDeck = (deck: WordDeck) => {
+    if (deck === "learn") setLearnWords(learnableWords.slice(0, LEARN_WORD_COUNT));
+    else if (deck === "sift") setSiftWords(siftableWords);
+    else if (deck === "focus") setFocusWords(problemPool.slice(0, FOCUS_POOL));
+    else window.location.hash = HASH.cards;
+  };
+
+  const sessionOpen = !!(reviewLaunched || learnWords || siftWords || focusWords || gameOpen);
+  const covered = page !== tab || sessionOpen || !!top || showSignIn || showBugReport;
 
   return (
     <AppStateProvider
@@ -777,7 +706,6 @@ export function App() {
         error: dict.error,
       }}
       chars={charsData}
-      mnemonics={mnemonics}
       auth={{
         user: auth.user,
         loading: auth.loading,
@@ -785,132 +713,83 @@ export function App() {
         signOut: auth.signOut,
       }}
     >
-      <PullToRefresh enabled={(surface === "home" || surface === "sentence") && !top} />
-      <header className="topbar">
-        <HamburgerMenu
-          version={APP_VERSION}
-          reviewHref="#/review"
-          cardsHref="#/cards"
-          exploreHref="#/explore"
-          classicHref="#/classic"
-          daoHref="#/dao"
-          statsHref="#/stats"
-          onShareWords={shareMyWords}
-          wordCount={saved.savedList.length}
-          hanziFontLabel={fontById(hanziFont).label}
-          onCycleHanziFont={() => setHanziFont((id) => nextFontId(id))}
-          randomFont={randomFont}
-          onToggleRandomFont={() => setRandomFont((v) => !v)}
-        />
-        <h1>中文</h1>
-        <div className="topbar-end">
-          <BugReportButton />
-          <AuthButton
-            user={auth.user}
-            loading={auth.loading}
-            onSignInClick={() => setShowSignIn(true)}
-            onSignOut={() => void auth.signOut()}
+      <PullToRefresh enabled={!covered} />
+      <div {...(covered ? { inert: "" } : {})}>
+        {tab === "words" && (
+          <WordsPage
+            components={phonetics.components ?? []}
+            results={searchResults}
+            weakness={weakness}
+            onOpenWord={(w) => void openWord(w)}
+            onOpenChar={openChar}
           />
-        </div>
-      </header>
+        )}
+        {tab === "practice" && (
+          <PracticePage
+            nextWord={nextWord}
+            facetCounts={facetCounts}
+            decksReady={{
+              learn: learnableWords.length > 0,
+              sift: siftableWords.length > 0,
+              focus: problemPool.length > 0,
+              flashcards: flashcardWords.length > 0,
+            }}
+            gamesReady={{
+              context: pairsPool.length > 0,
+              partners: pairsPool.length > 0,
+              chain: chainReady,
+              forge: forgeReady,
+              pairs: pairsPool.length >= PAIRS_PER_BOARD,
+              sweep: sweepPool.length > 0,
+              newWords: inferenceWords.length > 0,
+            }}
+            onJustStart={justStart}
+            onStart={setReviewLaunched}
+            onOpenDeck={openDeck}
+            onPlay={play}
+          />
+        )}
+        {tab === "read" && <ReadPage />}
+        <TabBar page={tab} />
+      </div>
 
-      {showReview && !reviewLaunched && !learnWords && !siftWords && !focusWords && !gameOpen && (
-        <ReviewLaunch
-          totalDue={dueCards.length}
-          facetCounts={facetDueCounts}
-          learnCount={learnableWords.length}
-          onStartLearn={(size) => setLearnWords(learnableWords.slice(0, size ?? undefined))}
-          siftCount={siftableWords.length}
-          onStartSift={() => setSiftWords(siftableWords)}
-          focusCount={problemPool.length}
-          onStartFocus={() => setFocusWords(problemPool.slice(0, FOCUS_POOL))}
-          onJustStart={justStart}
-          onStart={(s) => setReviewLaunched(s)}
-          onClose={() => closeHashPage("#/review")}
-        />
+      {page === "practice" && gameOpen === "forge" && (
+        <ForgePage onClose={closeGame} onOpenEntity={openEntity} />
       )}
-      {showReview && gameOpen === "forge" && (
-        <ForgePage
-          onClose={() => closeHashPage("#/review")}
-          onOpenEntity={(key) => {
-            if ([...key].length > 1) void openWord(key);
-            else openChar(key);
-          }}
-        />
+      {page === "practice" && gameOpen === "chain" && (
+        <ChainPage onClose={closeGame} onOpenEntity={openEntity} />
       )}
-      {showReview && gameOpen === "chain" && (
-        <ChainPage
-          onClose={() => closeHashPage("#/review")}
-          onOpenEntity={(key) => {
-            if ([...key].length > 1) void openWord(key);
-            else openChar(key);
-          }}
-        />
+      {page === "practice" && gameOpen === "pairs" && (
+        <PairsPage words={pairsPool} onClose={closeGame} onOpenEntity={openEntity} />
       )}
-      {showReview && gameOpen === "pairs" && (
-        <PairsPage
-          words={pairsPool}
-          onClose={() => closeHashPage("#/review")}
-          onOpenEntity={(key) => {
-            if ([...key].length > 1) void openWord(key);
-            else openChar(key);
-          }}
-        />
+      {page === "practice" && gameOpen === "context" && (
+        <ContextPage words={pairsPool} onClose={closeGame} onOpenEntity={openEntity} />
       )}
-      {showReview && gameOpen === "context" && (
-        <ContextPage
-          words={pairsPool}
-          onClose={() => closeHashPage("#/review")}
-          onOpenEntity={(key) => {
-            if ([...key].length > 1) void openWord(key);
-            else openChar(key);
-          }}
-        />
+      {page === "practice" && gameOpen === "partners" && (
+        <PartnersPage words={pairsPool} onClose={closeGame} onOpenEntity={openEntity} />
       )}
-      {showReview && gameOpen === "partners" && (
-        <PartnersPage
-          words={pairsPool}
-          onClose={() => closeHashPage("#/review")}
-          onOpenEntity={(key) => {
-            if ([...key].length > 1) void openWord(key);
-            else openChar(key);
-          }}
-        />
-      )}
-      {showReview && focusWords && (
+      {page === "practice" && focusWords && (
         <FocusPage
           words={focusWords}
+          phonetics={phonetics.byChar}
           randomFont={randomFont}
           onCardDone={noteCardDone}
           onAttributeFailure={(c) => attributeFailure(c)}
           onClose={() => setFocusWords(null)}
           onGrade={(key, rating, kind, facet, score) => grade(key, rating, kind, facet, score)}
-          onOpenEntity={(key) => {
-            if ([...key].length > 1) void openWord(key);
-            else openChar(key);
-          }}
-          onOpenTree={(key) =>
-            push({ kind: [...key].length > 1 ? "word" : "char", key, view: "tree" })
-          }
-          onExplore={(kind, key) => {
-            setFocusWords(null);
-            setExploreFocus({ kind, key });
-            window.location.hash = "#/explore";
-          }}
+          onOpenEntity={openEntity}
         />
       )}
-      {showReview && siftWords && (
+      {page === "practice" && siftWords && (
         <SiftPage
           words={siftWords}
+          phonetics={phonetics.byChar}
           onClose={() => {
             cancelFlow();
             setSiftWords(null);
           }}
           onComplete={flowQueue.length > 0 ? advanceFlow : undefined}
-          onOpenEntity={(key) => {
-            if ([...key].length > 1) void openWord(key);
-            else openChar(key);
-          }}
+          onOpenEntity={openEntity}
           onKnow={(w) => {
             // Good on every facet of this word that is due right now —
             // "counts as repeated in all workouts today". Non-due rows
@@ -934,44 +813,24 @@ export function App() {
             creditPassiveView(w);
             snoozeItem(w);
           }}
-          onExplore={(kind, key) => {
-            cancelFlow();
-            setSiftWords(null);
-            setExploreFocus({ kind, key });
-            window.location.hash = "#/explore";
-          }}
-          onOpenTree={(key) =>
-            push({ kind: [...key].length > 1 ? "word" : "char", key, view: "tree" })
-          }
         />
       )}
-      {showReview && learnWords && (
+      {page === "practice" && learnWords && (
         <LearnPage
           words={learnWords}
+          phonetics={phonetics.byChar}
           onClose={() => {
             cancelFlow();
             setLearnWords(null);
           }}
           onComplete={flowQueue.length > 0 ? advanceFlow : undefined}
-          onOpenEntity={(key) => {
-            if ([...key].length > 1) void openWord(key);
-            else openChar(key);
-          }}
-          onOpenTree={(key) =>
-            push({ kind: [...key].length > 1 ? "word" : "char", key, view: "tree" })
-          }
-          onExplore={(kind, key) => {
-            cancelFlow();
-            setLearnWords(null);
-            setExploreFocus({ kind, key });
-            window.location.hash = "#/explore";
-          }}
+          onOpenEntity={openEntity}
           onIntroduced={(w) => creditPassiveView(w)}
         />
       )}
-      {showReview && reviewGame === "newWords" && newWordsRound.over && (
+      {page === "practice" && reviewGame === "newWords" && newWordsRound.over && (
         <GameRoundEnd
-          tag="New words"
+          label="New words"
           title={
             newWordsRound.answered > 0
               ? `${newWordsRound.right} of ${newWordsRound.answered} right`
@@ -985,103 +844,79 @@ export function App() {
                 : undefined
           }
           onAgain={inferenceWords.length > 0 ? startNewWordsRound : undefined}
-          onClose={() => closeHashPage("#/review")}
+          onClose={closeGame}
         />
       )}
-      {showReview && reviewLaunched && !(reviewGame === "newWords" && newWordsRound.over) && (
-        <ReviewPage
-          key={reviewGame === "newWords" ? `newWords-${newWordsRound.n}` : "review"}
-          dueCards={dueCards}
-          cards={reviewState.cards}
-          inferenceWords={inferenceWords}
-          onInferenceResult={(w, gotIt) => {
-            markInferenceSeen(w, gotIt);
-            recordInference(w, gotIt);
-            setNewWordsRound((r) => ({
-              ...r,
-              right: r.right + (gotIt ? 1 : 0),
-              answered: r.answered + 1,
-            }));
-          }}
-          clusters={clusters}
-          sweepComponents={sweepBatch}
-          onCardDone={noteCardDone}
-          phoneticComponents={phonetics.components}
-          phoneticComponentsByChar={phonetics.byChar}
-          enabledFacets={new Set(reviewLaunched.enabledFacets)}
-          randomOrder={reviewLaunched.randomOrder}
-          includeSubchars={reviewLaunched.includeSubchars}
-          sessionSize={reviewLaunched.sessionSize}
-          randomFont={randomFont}
-          onGrade={(key, rating, kind, facet, score) => grade(key, rating, kind, facet, score)}
-          onGradeCluster={gradeCluster}
-          onAttributeFailure={(childKey) => attributeFailure(childKey)}
-          onClose={() => {
-            if (reviewGame) {
-              closeHashPage("#/review");
-              return;
+      {page === "practice" &&
+        reviewLaunched &&
+        !(reviewGame === "newWords" && newWordsRound.over) && (
+          <ReviewPage
+            key={reviewGame === "newWords" ? `newWords-${newWordsRound.n}` : "review"}
+            dueCards={dueCards}
+            cards={reviewState.cards}
+            inferenceWords={inferenceWords}
+            onInferenceResult={(w, gotIt) => {
+              markInferenceSeen(w, gotIt);
+              recordInference(w, gotIt);
+              setNewWordsRound((r) => ({
+                ...r,
+                right: r.right + (gotIt ? 1 : 0),
+                answered: r.answered + 1,
+              }));
+            }}
+            clusters={clusters}
+            sweepComponents={sweepBatch}
+            onCardDone={noteCardDone}
+            phoneticComponents={phonetics.components}
+            phoneticComponentsByChar={phonetics.byChar}
+            enabledFacets={new Set(reviewLaunched.enabledFacets)}
+            randomOrder={reviewLaunched.randomOrder}
+            includeSubchars={reviewLaunched.includeSubchars}
+            sessionSize={reviewLaunched.sessionSize}
+            randomFont={randomFont}
+            onGrade={(key, rating, kind, facet, score) => grade(key, rating, kind, facet, score)}
+            onGradeCluster={gradeCluster}
+            onAttributeFailure={(childKey) => attributeFailure(childKey)}
+            onClose={() => {
+              if (reviewGame) {
+                closeGame();
+                return;
+              }
+              cancelFlow();
+              setReviewLaunched(null);
+            }}
+            onComplete={
+              reviewGame === "newWords"
+                ? () => {
+                    track("game_round_end", {
+                      game: "newWords",
+                      right: newWordsRound.right,
+                      answered: newWordsRound.answered,
+                    });
+                    setNewWordsRound((r) => ({ ...r, over: true }));
+                  }
+                : flowQueue.length > 0
+                  ? advanceFlow
+                  : undefined
             }
-            cancelFlow();
-            setReviewLaunched(null);
-          }}
-          onComplete={
-            reviewGame === "newWords"
-              ? () => {
-                  track("game_round_end", {
-                    game: "newWords",
-                    right: newWordsRound.right,
-                    answered: newWordsRound.answered,
-                  });
-                  setNewWordsRound((r) => ({ ...r, over: true }));
-                }
-              : flowQueue.length > 0
-                ? advanceFlow
-                : undefined
-          }
-          onOpenEntity={(key) => {
-            if ([...key].length > 1) void openWord(key);
-            else openChar(key);
-          }}
-        />
-      )}
+            onOpenEntity={openEntity}
+          />
+        )}
 
-      {showExplore && (
-        <ExplorePage
-          key={exploreFocus ? `${exploreFocus.kind}|${exploreFocus.key}` : "index"}
-          components={phonetics.components}
-          componentsByChar={phonetics.byChar}
-          ready={phonetics.ready}
-          initialFocus={exploreFocus}
-          onClose={() => {
-            setExploreFocus(null);
-            closeHashPage("#/explore");
-          }}
-          onOpenSheet={(kind, key) => {
-            if (kind === "word") void openWord(key);
-            else openChar(key);
-          }}
-        />
-      )}
-
-      {showStats && (
+      {page === "stats" && (
         <StatsPage
           userId={auth.user?.id ?? null}
           totalWords={saved.savedList.length}
           learnedCount={saved.learned.size}
-          dueCount={dueWordCount}
           stabilities={saved.savedList.map((e) => weakness.get(e.word) ?? 0)}
-          facetDue={ALL_FACET_OPTIONS.map((o) => ({
-            label: o.fun ? `${o.label} (fun)` : o.label,
-            count: facetDueCounts[o.facet] || 0,
-          }))}
-          onClose={() => closeHashPage("#/stats")}
+          onClose={closePage}
         />
       )}
 
-      {showCards && (
+      {page === "cards" && (
         <FlashcardsPage
           words={flashcardWords}
-          onClose={() => closeHashPage("#/cards")}
+          onClose={closePage}
           onGrade={(word, rating) => {
             grade(word, rating, "word", "meaningRecognition");
             grade(word, rating, "word", "soundRecognition");
@@ -1090,22 +925,40 @@ export function App() {
         />
       )}
 
-      {showClassic && (
+      {page === "classic" && (
         <ClassicPage
           data={classic.data}
           error={classic.error}
           bookmarkIndex={classicProgress.index}
           onAdvance={classicProgress.advanceTo}
           onOpenChar={openChar}
-          onClose={() => closeHashPage("#/classic")}
+          onClose={closePage}
         />
       )}
 
-      {showDao && (
-        <DaoRoute
-          userId={auth.user?.id ?? null}
-          onOpenChar={openChar}
-          onClose={() => closeHashPage("#/dao")}
+      {page === "dao" && (
+        <DaoRoute userId={auth.user?.id ?? null} onOpenChar={openChar} onClose={closePage} />
+      )}
+
+      {page === "sentence" && <SentenceStudio userId={auth.user?.id ?? null} onClose={closePage} />}
+
+      {page === "menu" && (
+        <MenuPage
+          version={APP_VERSION}
+          signedIn={!!auth.user}
+          typeface={fontById(hanziFont).label}
+          onCycleTypeface={() => {
+            const next = nextFontId(hanziFont);
+            setHanziFont(next);
+            saveFontId(next);
+          }}
+          randomTypeface={randomFont}
+          onToggleRandomTypeface={() => setRandomFont((v) => !v)}
+          onShare={shareMyWords}
+          onReportBug={() => setShowBugReport(true)}
+          onSignIn={() => setShowSignIn(true)}
+          onSignOut={() => void auth.signOut()}
+          onClose={closePage}
         />
       )}
 
@@ -1123,134 +976,20 @@ export function App() {
           context={buildBugContext({
             hash: window.location.hash,
             top: top ?? null,
-            sentenceMode: searchMode === "sentence",
             version: APP_VERSION,
           })}
           onClose={() => setShowBugReport(false)}
         />
       )}
 
-      <SearchBar
-        value={query}
-        onChange={setQuery}
-        onEnter={handleEnter}
-        mode={searchMode}
-        onModeChange={setSearchMode}
-      />
-
-      {searchMode === "sentence" ? (
-        <main className="home" aria-label="Sentence">
-          <SentenceStudio userId={auth.user?.id ?? null} externalQuery={debouncedQuery} />
-        </main>
-      ) : debouncedQuery.trim() ? (
-        searching && searchResults.length === 0 ? (
-          <div className="empty-state">Searching…</div>
-        ) : (
-          <ResultsList matches={searchResults} onOpen={(w) => void openWord(w)} />
-        )
-      ) : searchMode === "byComponent" && saved.saved.size > 0 ? (
-        <ComponentTable
-          savedWords={saved.savedList.map((s) => s.word)}
-          chars={charsData.chars}
-          onPick={(c) => setQuery(c)}
-        />
-      ) : (
-        <main className="home" aria-label="Home">
-          <GamesBar
-            games={[
-              {
-                id: "newWords",
-                icon: "✨",
-                name: "New words",
-                ready: inferenceWords.length > 0,
-                onStart: () => playGame(startNewWordsRound),
-              },
-              {
-                id: "context",
-                icon: "💬",
-                name: "Context",
-                ready: pairsPool.length > 0,
-                onStart: () => playGame(() => setGameOpen("context")),
-              },
-              {
-                id: "partners",
-                icon: "🧩",
-                name: "Partners",
-                ready: pairsPool.length > 0,
-                onStart: () => playGame(() => setGameOpen("partners")),
-              },
-              {
-                id: "chain",
-                icon: "⛓",
-                name: "Chain",
-                ready: chainReady,
-                onStart: () => playGame(() => setGameOpen("chain")),
-              },
-              {
-                id: "forge",
-                icon: "⚒",
-                name: "Forge",
-                ready: forgeReady,
-                onStart: () => playGame(() => setGameOpen("forge")),
-              },
-              {
-                id: "pairs",
-                icon: "🀄",
-                name: "Pairs",
-                ready: pairsPool.length >= PAIRS_PER_BOARD,
-                onStart: () => playGame(() => setGameOpen("pairs")),
-              },
-              {
-                id: "sweep",
-                icon: "🧹",
-                name: "Sweep",
-                ready: sweepPool.length > 0,
-                onStart: () =>
-                  playGame(() => {
-                    setSweepBatch(shuffle(sweepPool).slice(0, SWEEP_GAME_SIZE));
-                    setReviewGame("sweep");
-                    setReviewLaunched({
-                      ...loadStartSettings(),
-                      enabledFacets: ["familySweep"],
-                      sessionSize: null,
-                    });
-                  }),
-              },
-            ]}
-          />
-          <SavedShelf
-            onOpenWord={(w) => void openWord(w)}
-            onOpenChar={openChar}
-            weakness={weakness}
-          />
-        </main>
-      )}
-
-      {top && top.view === "tree" && (
-        <TreeModal
-          entry={top}
-          word={topWord}
-          stackLen={stack.length}
-          onPop={pop}
-          onNodeClick={openChar}
-        />
-      )}
-
-      {top && top.view !== "tree" && (
-        <EntitySheet
-          word={top.kind === "word" ? topWord : null}
-          charKey={top.key}
-          onClose={close}
+      {top && (
+        <EntityPage
+          itemKey={top.key}
+          phonetics={phonetics.byChar}
           onBack={pop}
-          canGoBack={stack.length > 1}
+          onClose={stack.length > 1 ? close : undefined}
           onOpenWord={(w) => void openWord(w)}
           onOpenChar={openChar}
-          onOpenTree={() => push({ ...top, view: "tree" })}
-          onExplore={(kind, key) => {
-            clear();
-            setExploreFocus({ kind, key });
-            window.location.hash = "#/explore";
-          }}
         />
       )}
 

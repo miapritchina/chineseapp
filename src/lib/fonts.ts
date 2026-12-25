@@ -1,6 +1,8 @@
-// Hanzi display fonts (v133). Five owner-supplied faces, subsetted to
-// the app's ~10k-character set and self-hosted in public/fonts/ as
-// woff2 (1–3 MB each; loaded only when selected, SW-cached after).
+// Hanzi display fonts (v133). WenKai is the app's own face (v174,
+// ADR-0024; always declared, in src/fonts.css). The other five are
+// owner-supplied, subsetted to the app's ~10k-character set and
+// self-hosted in public/fonts/ as woff2 (1–3 MB each; loaded only when
+// selected, SW-cached after).
 // --font-hanzi is the one CSS hook: every big-glyph class references
 // it with a fallback, so setting the var on <html> restyles the whole
 // app and setting it on a drill container restyles one card.
@@ -11,13 +13,24 @@ export interface HanziFont {
   label: string;
   // The @font-face family (undefined = no webfont, system rendering).
   family?: string;
+  // Undefined = nothing to load on demand.
   file?: string;
-  // Full CSS stack for --font-hanzi (undefined = unset the var).
-  stack?: string;
+  // Full CSS stack for --font-hanzi.
+  stack: string;
 }
 
 export const HANZI_FONTS: HanziFont[] = [
-  { id: "system", label: "System" },
+  {
+    id: "wenkai",
+    label: "WenKai · 文楷",
+    family: "HanziKai",
+    stack: '"HanziKai", "Kaiti SC", KaiTi, serif',
+  },
+  {
+    id: "system",
+    label: "System",
+    stack: '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif',
+  },
   {
     id: "kai",
     label: "Kai · 楷体",
@@ -61,6 +74,29 @@ export function fontById(id: string): HanziFont {
   return HANZI_FONTS.find((f) => f.id === id) ?? HANZI_FONTS[0];
 }
 
+const STORAGE_KEY = "chinese.typeface";
+
+// Before v174 the "system" default was written to storage on every
+// load, so only another stored face counts as a choice.
+export function loadFontId(): string {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) return fontById(stored).id;
+    const old = localStorage.getItem("chinese.hanziFont");
+    return old && old !== "system" ? fontById(old).id : HANZI_FONTS[0].id;
+  } catch {
+    return HANZI_FONTS[0].id;
+  }
+}
+
+export function saveFontId(id: string) {
+  try {
+    localStorage.setItem(STORAGE_KEY, id);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function nextFontId(id: string): string {
   const i = HANZI_FONTS.findIndex((f) => f.id === id);
   return HANZI_FONTS[(i + 1) % HANZI_FONTS.length].id;
@@ -93,7 +129,7 @@ export function pickDrillFontStack(seedKey: string, text: string): string | unde
   const n = HANZI_FONTS.length;
   for (let step = 0; step < n; step++) {
     const font = HANZI_FONTS[(h + step) % n];
-    if (!font.family) return undefined; // system — always renders
+    if (!font.family) return font.stack; // system — always renders
     try {
       if (document.fonts?.check(`52px "${font.family}"`, text)) return font.stack;
     } catch {
@@ -101,26 +137,4 @@ export function pickDrillFontStack(seedKey: string, text: string): string | unde
     }
   }
   return undefined;
-}
-
-// The 道德经 page's own faces: LXGW WenKai TC subsetted to the book's
-// characters in both scripts, and Cormorant Garamond for English and
-// pinyin (tone-marked vowels sit in the latin-ext file).
-export function ensureDaoFonts(base: string) {
-  const styleId = "dao-fonts";
-  if (document.getElementById(styleId)) return;
-  const face = (family: string, file: string, rest = "") =>
-    `@font-face { font-family: "${family}"; src: url("${base}fonts/${file}") format("woff2"); font-display: swap; ${rest} }`;
-  const latin = "unicode-range: U+0000-00FF, U+2000-206F;";
-  const ext = "unicode-range: U+0100-024F, U+0300-036F;";
-  const style = document.createElement("style");
-  style.id = styleId;
-  style.textContent = [
-    face("DaoKai", "dao-kai.woff2"),
-    ...["normal", "italic"].flatMap((s) => [
-      face("DaoSerif", `cormorant-500-${s}.woff2`, `font-style: ${s}; ${latin}`),
-      face("DaoSerif", `cormorant-ext-500-${s}.woff2`, `font-style: ${s}; ${ext}`),
-    ]),
-  ].join("\n");
-  document.head.appendChild(style);
 }

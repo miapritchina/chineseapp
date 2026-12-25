@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildComponentIndex,
-  charToSavedWords,
-  savedConnections,
-  wordsSharingChar,
-  wordsUsing,
-} from "./explore";
+import { buildComponentIndex, charToSavedWords, connectionsOf, wordsUsing } from "./explore";
 import type { Char } from "./types";
 
 const comp = (char: string) => ({ char, type: "sound", pinyin: "", definition: "", hint: "" });
@@ -33,24 +27,6 @@ describe("charToSavedWords", () => {
   });
 });
 
-describe("savedConnections", () => {
-  const m = charToSavedWords(["你好", "好人", "中国"]);
-  it("char badge = my words using it", () => {
-    expect(savedConnections("好", "char", m)).toBe(2);
-    expect(savedConnections("国", "component", m)).toBe(1);
-    expect(savedConnections("青", "char", m)).toBe(0); // dead end
-  });
-  it("word badge = my other words sharing a character", () => {
-    expect(savedConnections("你好", "word", m)).toBe(1); // 好人
-    expect(savedConnections("中国", "word", m)).toBe(0);
-  });
-  it("component badge counts words connected through built-with chars", () => {
-    const saved = charToSavedWords(["请假", "事情"]);
-    const idx = buildComponentIndex(CHARS); // 青 → 请, 情
-    expect(savedConnections("青", "component", saved, idx)).toBe(2);
-  });
-});
-
 describe("wordsUsing", () => {
   it("lists direct hits first, then words via built-with chars, deduped", () => {
     const saved = charToSavedWords(["青天", "请假", "事情"]);
@@ -59,8 +35,14 @@ describe("wordsUsing", () => {
   });
 });
 
-describe("wordsSharingChar", () => {
-  it("lists other saved words sharing any character, preserving order", () => {
-    expect(wordsSharingChar("你好", ["你好", "好人", "中国", "你们"])).toEqual(["好人", "你们"]);
+describe("connectionsOf", () => {
+  it("lists my words that hold the key inside another character", () => {
+    expect(connectionsOf("青", ["青天", "请假", "中国"], CHARS).mine).toEqual(["请假"]);
+  });
+  it("puts built-with characters from my words first", () => {
+    expect(connectionsOf("青", ["事情"], CHARS).builtWith).toEqual(["情", "请"]);
+  });
+  it("finds nothing for a character nothing uses", () => {
+    expect(connectionsOf("国", ["中国"], CHARS)).toEqual({ mine: [], builtWith: [] });
   });
 });

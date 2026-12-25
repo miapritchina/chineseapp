@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Char, Word } from "../lib/types";
 import type { SavedEntry } from "../hooks/useSaved";
 import { Entity } from "./Entity";
+import { EmptyState } from "./ui/EmptyState";
+import { fitSize } from "../lib/hanzi";
 import { normalizePinyin } from "../lib/pinyin";
 import { useCharsCtx, useDictCtx, useSavedCtx } from "../state/contexts";
 
@@ -11,11 +12,12 @@ interface Props {
   // Per-word FSRS stability (min of the two recognition cards) — fuels
   // the "Weakest" sort. Absent in Storybook fixtures.
   weakness?: Map<string, number>;
+  sortMode: SortMode;
 }
 
-type SortMode = "recent" | "weakest" | "pinyin" | "strokes" | "hsk" | "common";
+export type SortMode = "recent" | "weakest" | "pinyin" | "strokes" | "hsk" | "common";
 const SORT_KEY = "chinese.savedSort";
-const SORT_LABELS: [SortMode, string][] = [
+export const SORT_LABELS: [SortMode, string][] = [
   ["recent", "Recent"],
   ["weakest", "Weakest"],
   ["pinyin", "Pinyin"],
@@ -24,61 +26,27 @@ const SORT_LABELS: [SortMode, string][] = [
   ["common", "Common"],
 ];
 
-function loadSortMode(): SortMode {
+export function loadSortMode(): SortMode {
   try {
     const v = localStorage.getItem(SORT_KEY);
-    if (
-      v === "pinyin" ||
-      v === "strokes" ||
-      v === "hsk" ||
-      v === "common" ||
-      v === "recent" ||
-      v === "weakest"
-    ) {
-      return v;
-    }
+    return SORT_LABELS.find(([mode]) => mode === v)?.[0] ?? "recent";
+  } catch {
+    return "recent";
+  }
+}
+
+export function saveSortMode(mode: SortMode) {
+  try {
+    localStorage.setItem(SORT_KEY, mode);
   } catch {
     /* ignore */
   }
-  return "recent";
 }
 
-function renderCard(
-  entry: SavedEntry,
-  findWord: (key: string) => Word | null,
-  chars: Record<string, Char>,
-  onOpenWord: (word: string) => void,
-  onOpenChar: (char: string) => void,
-) {
-  const key = entry.word;
-  const w = findWord(key);
-  if (w) {
-    return <Entity key={key} word={w} size="md" onTap={onOpenWord} />;
-  }
-  const c = chars[key];
-  if (c) {
-    return <Entity key={key} itemKey={key} size="md" onTap={onOpenChar} />;
-  }
-  // Cache miss (network in flight) — Entity will still render the hanzi
-  // alone; the pending class fades it so the grid doesn't reflow when
-  // ensureCached resolves and pinyin/gloss arrive.
-  return <Entity key={key} itemKey={key} size="md" onTap={onOpenWord} className="card-pending" />;
-}
-
-export function SavedShelf({ onOpenWord, onOpenChar, weakness }: Props) {
+export function SavedShelf({ onOpenWord, onOpenChar, weakness, sortMode }: Props) {
   const { savedList, learned, wrote } = useSavedCtx();
   const { findWord } = useDictCtx();
   const { chars } = useCharsCtx();
-  const isEmpty = savedList.length === 0;
-
-  const [sortMode, setSortMode] = useState<SortMode>(loadSortMode);
-  useEffect(() => {
-    try {
-      localStorage.setItem(SORT_KEY, sortMode);
-    } catch {
-      /* ignore */
-    }
-  }, [sortMode]);
 
   // Stroke-count cache. HanziWriter ships per-char stroke data over CDN —
   // fetch lazily when the user picks the "Strokes" sort, then re-render.
@@ -184,83 +152,37 @@ export function SavedShelf({ onOpenWord, onOpenChar, weakness }: Props) {
     else savedOnlyList.push(e);
   }
 
-  const sortedSavedOnly = sortList(savedOnlyList);
-  const sortedLearned = sortList(learnedList);
-  const sortedAll = sortList(savedList);
+  const grid = (list: SavedEntry[]) => (
+    <div className="grid words-grid">
+      {sortList(list).map(({ word: key }) => {
+        const known = !!findWord(key) || !!chars[key];
+        return (
+          <Entity
+            key={key}
+            itemKey={key}
+            size={fitSize(key, 76)}
+            meaning
+            className={known ? undefined : "is-pending"}
+            columns={[...key].length}
+            onTap={findWord(key) || !chars[key] ? onOpenWord : onOpenChar}
+          />
+        );
+      })}
+    </div>
+  );
 
-  // Recent sort: keep things grouped by status section. Any other sort:
-  // section split is meaningless (you'd be ordering across boundaries
-  // anyway), so collapse into one flat grid.
-  const sectioned = sortMode === "recent";
+  if (savedList.length === 0) {
+    return <EmptyState title="No saved words yet." hint="Search for a word, then tap its star." />;
+  }
 
+  // Grouping by status only makes sense in the newest-first order; the
+  // other orders run across it.
+  if (sortMode !== "recent" || learnedList.length === 0) return grid(savedList);
   return (
-    <section className="saved-section">
-      <div className="shelf-header">
-        <div className="shelf-title">
-          Saved
-          {savedOnlyList.length > 0 && (
-            <span className="shelf-count">· {savedOnlyList.length}</span>
-          )}
-        </div>
-      </div>
-
-      {!isEmpty && (
-        <div className="sort-bar" role="tablist" aria-label="Sort saved words">
-          {SORT_LABELS.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={sortMode === key}
-              className={`sort-pill${sortMode === key ? " is-active" : ""}`}
-              onClick={() => setSortMode(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {isEmpty ? (
-        <div className="saved-empty">
-          <div>No saved words yet.</div>
-          <div className="saved-empty-hint">
-            Search above to find a word, then tap ☆ to save it here.
-          </div>
-        </div>
-      ) : !sectioned ? (
-        <div className="saved-grid">
-          {sortedAll.map((e) => renderCard(e, findWord, chars, onOpenWord, onOpenChar))}
-        </div>
-      ) : (
-        <>
-          {savedOnlyList.length > 0 ? (
-            <div className="saved-grid">
-              {sortedSavedOnly.map((e) => renderCard(e, findWord, chars, onOpenWord, onOpenChar))}
-            </div>
-          ) : (
-            <div className="saved-empty">
-              <div className="saved-empty-hint">
-                Every saved word has a higher status. Save a new word to fill this section.
-              </div>
-            </div>
-          )}
-
-          {learnedList.length > 0 && (
-            <>
-              <div className="shelf-header shelf-header-secondary">
-                <div className="shelf-title">
-                  Learned
-                  <span className="shelf-count">· {learnedList.length}</span>
-                </div>
-              </div>
-              <div className="saved-grid">
-                {sortedLearned.map((e) => renderCard(e, findWord, chars, onOpenWord, onOpenChar))}
-              </div>
-            </>
-          )}
-        </>
-      )}
-    </section>
+    <>
+      {grid(savedOnlyList)}
+      <h2 className="h home-section">Learned</h2>
+      {grid(learnedList)}
+    </>
   );
 }

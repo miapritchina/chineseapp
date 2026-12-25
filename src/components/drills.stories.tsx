@@ -15,18 +15,16 @@ import { WORDS, CHARS, PHONETIC_COMPONENTS } from "../../.storybook/fixtures";
 // fixture provider. One file so the "Review/Drills" section reads as a
 // catalog; autodocs still generates a prop table per component.
 
-function Shell({ tag, children }: { tag: string; children: ReactNode }) {
+function Shell({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
-      <DrillShell tag={tag} progressIndex={3} total={12} onClose={() => {}} onSkip={() => {}}>
-        {children}
-      </DrillShell>
-    </div>
+    <DrillShell label={label} onClose={() => {}} onSkip={() => {}}>
+      {children}
+    </DrillShell>
   );
 }
 
 const meta = {
-  title: "Review/Drills",
+  title: "Practice/Drills",
   parameters: { layout: "fullscreen" },
 } satisfies Meta;
 export default meta;
@@ -35,7 +33,7 @@ const savedWords = ["你好", "请", "中国", "学习", "朋友"];
 
 export const WordInference: StoryObj = {
   render: () => (
-    <Shell tag="New word">
+    <Shell label="New word">
       <WordInferenceCard
         word={WORDS["中国"]}
         glossPool={["hello; hi", "to study; to learn", "friend"]}
@@ -48,7 +46,7 @@ export const WordInference: StoryObj = {
 
 export const WordBuild: StoryObj = {
   render: () => (
-    <Shell tag="New word">
+    <Shell label="New word">
       <WordBuildCard
         word={WORDS["中国"]}
         savedWords={savedWords}
@@ -61,7 +59,7 @@ export const WordBuild: StoryObj = {
 
 export const ReverseRecognition: StoryObj = {
   render: () => (
-    <Shell tag="Reverse">
+    <Shell label="Reverse">
       <ReverseRecognitionCard
         answer="你好"
         gloss="hello; hi"
@@ -74,7 +72,7 @@ export const ReverseRecognition: StoryObj = {
 
 export const ClozeChar: StoryObj = {
   render: () => (
-    <Shell tag="Cloze">
+    <Shell label="Cloze">
       <ClozeCharCard word="你好" gloss="hello; hi" savedWords={savedWords} onScore={() => {}} />
     </Shell>
   ),
@@ -82,7 +80,7 @@ export const ClozeChar: StoryObj = {
 
 export const FamilySweep: StoryObj = {
   render: () => (
-    <Shell tag="Family sweep">
+    <Shell label="Family sweep">
       <FamilySweepCard
         component={PHONETIC_COMPONENTS[0]}
         pool={PHONETIC_COMPONENTS}
@@ -95,7 +93,7 @@ export const FamilySweep: StoryObj = {
 
 export const ClusterRecall: StoryObj = {
   render: () => (
-    <Shell tag="Cluster">
+    <Shell label="Cluster">
       <ClusterRecallCard cluster={["请", "情", "清"]} onGraded={() => {}} />
     </Shell>
   ),
@@ -105,7 +103,7 @@ export const ClusterRecall: StoryObj = {
 // fallback — the prompt/skip layout is what this story documents.
 export const Production: StoryObj = {
   render: () => (
-    <Shell tag="Write">
+    <Shell label="Write">
       <ProductionCard char="请" charData={CHARS["请"]} onScore={() => {}} />
     </Shell>
   ),
@@ -113,7 +111,7 @@ export const Production: StoryObj = {
 
 export const Disambiguation: StoryObj = {
   render: () => (
-    <Shell tag="Confusable">
+    <Shell label="Confusable">
       <DisambiguationCard focus="请" neighbors={["情", "清"]} onContinue={() => {}} />
     </Shell>
   ),

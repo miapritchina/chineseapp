@@ -1,18 +1,22 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ComponentTable } from "./ComponentTable";
-import { CHARS } from "../../.storybook/fixtures";
+import { PHONETIC_COMPONENTS } from "../../.storybook/fixtures";
 
 const meta = {
-  title: "Search/ComponentTable",
+  title: "Words/ComponentTable",
   component: ComponentTable,
   parameters: { layout: "fullscreen" },
   args: {
-    savedWords: ["你好", "请", "中国"],
-    chars: CHARS,
-    onPick: () => {},
+    components: PHONETIC_COMPONENTS,
+    scope: "all",
+    query: "",
+    onOpenChar: () => {},
+    onOpenWord: () => {},
   },
 } satisfies Meta<typeof ComponentTable>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const All: Story = {};
+export const Mine: Story = { args: { scope: "mine" } };
+export const Searched: Story = { args: { query: "青" } };

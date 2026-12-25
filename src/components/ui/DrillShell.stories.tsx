@@ -8,12 +8,11 @@ const meta = {
   component: DrillShell,
   parameters: { layout: "fullscreen" },
   args: {
-    tag: "Word",
-    progressIndex: 3,
-    total: 12,
+    label: "Recognition",
+    help: "Recall the sound and the meaning, then tap to check.",
     onClose: () => {},
     onSkip: () => {},
-    children: <div className="review-empty-hint">Drill content renders here.</div>,
+    children: <p className="ask">The drill goes here</p>,
   },
 } satisfies Meta<typeof DrillShell>;
 export default meta;

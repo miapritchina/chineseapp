@@ -1,53 +1,24 @@
 import type { CSSProperties, ReactNode } from "react";
 import { PageHeader } from "./PageHeader";
 
-// Shared chrome for a review drill: header (back + tag + progress +
-// Skip), the thin progress fill, and a body slot. Extracted from the
-// inline DrillFrame in ReviewPage so every drill surface shares one
-// frame. `progressIndex` is the 1-based position of the current card.
 interface Props {
-  tag: string;
-  progressIndex: number;
-  total: number;
+  // Names the page for screen readers; nothing on screen repeats it.
+  label: string;
   onClose: () => void;
-  onSkip: () => void;
-  // Per-drill instructions behind the header "?" popover.
+  onSkip?: () => void;
   help?: ReactNode;
-  // Per-card CSS vars (random-font mode sets --font-hanzi here).
+  actions?: ReactNode;
+  // Per-card CSS vars (random typeface sets --font-hanzi here).
   style?: CSSProperties;
   children: ReactNode;
 }
 
-export function DrillShell({
-  tag,
-  progressIndex,
-  total,
-  onClose,
-  onSkip,
-  help,
-  style,
-  children,
-}: Props) {
-  const pct = total > 0 ? Math.min(100, Math.max(0, ((progressIndex - 1) / total) * 100)) : 0;
+// Shared frame of every drill, game and lesson.
+export function DrillShell({ label, onClose, onSkip, help, actions, style, children }: Props) {
   return (
-    <div className="review-root" style={style}>
-      <PageHeader
-        onBack={onClose}
-        tag={tag}
-        progress={`${progressIndex} / ${total}`}
-        onSkip={onSkip}
-        help={help}
-      />
-      <div
-        className="review-progress-bar"
-        role="progressbar"
-        aria-valuenow={Math.max(0, progressIndex - 1)}
-        aria-valuemin={0}
-        aria-valuemax={total}
-      >
-        <div className="review-progress-fill" style={{ width: `${pct}%` }} />
-      </div>
-      <div className="review-body">{children}</div>
-    </div>
+    <section className="page" aria-label={label} style={style}>
+      <PageHeader onBack={onClose} onSkip={onSkip} help={help} actions={actions} />
+      <div className="page-fill">{children}</div>
+    </section>
   );
 }

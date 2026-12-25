@@ -19,11 +19,7 @@ function loadLocal(): string[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     // Back-compat: the pre-sync format was a bare array of keys.
-    const arr = Array.isArray(parsed)
-      ? parsed
-      : Array.isArray(parsed?.keys)
-        ? parsed.keys
-        : [];
+    const arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.keys) ? parsed.keys : [];
     return arr.filter((x: unknown): x is string => typeof x === "string");
   } catch {
     return [];
@@ -103,7 +99,6 @@ export function useSentenceDraft({ userId }: Opts) {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   // Write through to the cloud on every change, once the initial sync
@@ -122,7 +117,6 @@ export function useSentenceDraft({ userId }: Opts) {
           console.error("user_sentence_draft upsert failed:", error);
         }
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keys, userId]);
 
   const append = useCallback((key: string) => {

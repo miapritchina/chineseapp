@@ -3,7 +3,7 @@ import { pullPhase, refreshApp, type PullPhase } from "../lib/pullRefresh";
 import { track } from "../lib/analytics";
 
 interface Props {
-  // Only the home screen scrolls the document; full-screen pages and
+  // Only the three tabs scroll the document; full-screen pages and
   // sheets have their own scroll and must not trigger a reload.
   enabled: boolean;
 }
@@ -61,8 +61,8 @@ export function PullToRefresh({ enabled }: Props) {
   if (phase === "idle") return null;
   return (
     <div className={`pull-refresh is-${phase}`} role="status" aria-live="polite">
-      {phase === "pulling" && "↓ Keep pulling to update"}
-      {phase === "armed" && "↑ Release to update"}
+      {phase === "pulling" && "Keep pulling to update"}
+      {phase === "armed" && "Let go to update"}
       {phase === "refreshing" && "Checking for a new version…"}
     </div>
   );

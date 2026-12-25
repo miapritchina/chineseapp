@@ -1,155 +1,100 @@
-import type { ReactNode } from "react";
 import type { Word } from "../lib/types";
-import { detectPos, POS_COLOR, POS_LABEL } from "../lib/pos";
-import { hanziScaleStyle } from "../lib/hanzi";
-import { StatusButton } from "./StatusButton";
-import { useCharsCtx, useDictCtx, useSavedCtx } from "../state/contexts";
+import { pinyinSize, zhSize } from "../lib/hanzi";
+import { useCharsCtx, useDictCtx } from "../state/contexts";
 import { useResolvedDefs } from "../hooks/useResolvedDefs";
 
-// Unified character/word tile (redesign §0). One component, five sizes,
-// consistent visual DNA: pinyin (top) → hanzi (center) → meaning
-// (bottom), status ★ in the corner at md+. Resolves its own data from
-// context given an identity, so call sites pass an id, not pre-resolved
-// props.
-//
-// Progressive disclosure by size (overridable):
-//   tiny  hanzi (+pinyin)              — graph nodes, drill picks, chips
-//   sm    + pinyin + meaning           — bank chips, cluster/disambig cells
-//   md    + status corner              — shelf cards, the workhorse
-//   lg    (handled in a later stage — component breakdown)
-//   hero  (handled in a later stage — review focal glyph)
-//
-// POS (adj / noun / pronoun …) is an optional element — off by default,
-// opt in per call site with `showPos`. `breakdown` not yet implemented
-// (lg); `trailing` is an escape hatch for per-site extras (e.g. the
-// component chip's "N words" count).
-
-export type EntitySize = "tiny" | "sm" | "md" | "lg" | "hero";
+export type EntityTone = "gold" | "right" | "wrong" | "off";
 
 interface Props {
   word?: Word | null;
   itemKey?: string;
-  size: EntitySize;
-  onTap?: (key: string) => void;
-  showStatus?: boolean;
-  showPinyin?: boolean;
-  showMeaning?: boolean;
-  showPos?: boolean;
-  roleColor?: string;
-  trailing?: ReactNode;
+  // Character size in layout units (styles.css → --u).
+  size: number;
+  // "hide" keeps the line's height, for a drill that shows it later.
+  pinyin?: "show" | "hide" | "none";
+  // Overrides the dictionary reading, e.g. one taken from a sentence.
+  pinyinText?: string;
+  meaning?: boolean;
+  tone?: EntityTone;
+  // How many columns of a words grid it takes: one per character.
+  columns?: number;
   className?: string;
   ariaLabel?: string;
-  // Override the hanzi-slot rendering. Lets callers embed a richer
-  // hanzi treatment (e.g. <HanziGlyph mode="animate"> for the
-  // EntitySheet header) inside Entity's pinyin → hanzi → meaning DNA
-  // without giving up the surrounding layout. The slot replaces the
-  // default key-as-text content of the `.entity-hanzi` wrapper, so size
-  // tokens still apply if the child opts in.
-  hanziSlot?: ReactNode;
+  disabled?: boolean;
+  onTap?: (key: string) => void;
 }
 
+// One character or word as the whole app draws it: red pinyin above, the
+// characters, the first meaning below when asked for. It looks up its own
+// reading and meaning.
 export function Entity({
   word,
   itemKey,
   size,
-  onTap,
-  showStatus,
-  showPinyin,
-  showMeaning,
-  showPos,
-  roleColor,
-  trailing,
+  pinyin = "show",
+  pinyinText,
+  meaning = false,
+  tone,
+  columns,
   className,
   ariaLabel,
-  hanziSlot,
+  disabled,
+  onTap,
 }: Props) {
-  const { getStatus, setStatus } = useSavedCtx();
   const { findWord } = useDictCtx();
   const { chars } = useCharsCtx();
 
   const key = word?.word ?? itemKey ?? "";
-  const resolvedWord = word ?? findWord(key);
+  const row = word ?? findWord(key);
   const charData = chars[key];
-
-  const pinyin = resolvedWord?.pinyin ?? charData?.pinyin ?? "";
-  // "variant of X" cross-refs resolve to X's actual meaning (owner:
-  // a bare cross-reference explains nothing).
+  const reading = pinyinText ?? row?.pinyin ?? charData?.pinyin ?? "";
   const defs = useResolvedDefs(
-    resolvedWord?.definitions && resolvedWord.definitions.length > 0
-      ? resolvedWord.definitions
-      : (charData?.definitions ?? []),
+    !meaning ? NO_DEFS : row?.definitions?.length ? row.definitions : (charData?.definitions ?? []),
   );
-  const meaning = defs[0] ?? "";
 
-  // Defaults follow the size tier; explicit props override.
-  const wantPinyin = showPinyin ?? size !== "tiny";
-  const wantMeaning = showMeaning ?? (size === "sm" || size === "md" || size === "lg");
-  const wantStatus = showStatus ?? (size === "md" || size === "lg");
-  const wantPos = showPos ?? false;
+  const cls = `entity${tone ? ` is-${tone}` : ""}${className ? ` ${className}` : ""}`;
+  const style = columns ? { ["--n" as string]: columns } : undefined;
+  const body = (
+    <>
+      {pinyin !== "none" && (
+        <span
+          className={`py${pinyin === "hide" ? " is-hidden" : ""}`}
+          style={{ ["--p" as string]: pinyinSize(size) }}
+        >
+          {reading || " "}
+        </span>
+      )}
+      <span className="zh" lang="zh-Hans" style={zhSize(size)}>
+        {key}
+      </span>
+      {meaning && <span className="entity-meaning">{defs[0] ?? " "}</span>}
+    </>
+  );
 
-  const pos =
-    wantPos && wantMeaning && defs.length > 0
-      ? detectPos({ word: key, definitions: defs } as Word)
-      : null;
-
-  const style = {
-    ...(size !== "md" ? hanziScaleStyle(key) : {}),
-    ...(roleColor ? ({ ["--entity-role"]: roleColor } as Record<string, string>) : {}),
-  };
-
-  const interactive = !!onTap;
-  const handleTap = () => onTap?.(key);
-
+  if (!onTap) {
+    return (
+      <span className={cls} style={style} aria-label={ariaLabel}>
+        {body}
+      </span>
+    );
+  }
   return (
-    <div
-      className={`entity entity-${size}${className ? ` ${className}` : ""}`}
+    <button
+      type="button"
+      className={cls}
       style={style}
-      role={interactive ? "button" : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      aria-label={ariaLabel ?? `${key} ${pinyin}`.trim()}
-      // stopPropagation so a tappable Entity inside a tap-anywhere
-      // drill surface doesn't ALSO advance the card (v110 — drills
-      // open the sheet for tapped characters).
-      onClick={
-        interactive
-          ? (e) => {
-              e.stopPropagation();
-              handleTap();
-            }
-          : undefined
-      }
-      onKeyDown={
-        interactive
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                handleTap();
-              }
-            }
-          : undefined
-      }
+      aria-label={ariaLabel}
+      disabled={disabled}
+      // A tap on a character inside a tap-anywhere card must not also
+      // advance the card.
+      onClick={(e) => {
+        e.stopPropagation();
+        onTap(key);
+      }}
     >
-      {wantStatus && (
-        <div className="entity-status" onClick={(e) => e.stopPropagation()}>
-          <StatusButton status={getStatus(key)} onChange={(next) => setStatus(key, next)} />
-        </div>
-      )}
-      <div className="entity-primary">
-        {wantPinyin && pinyin && <div className="entity-pinyin">{pinyin}</div>}
-        <div className="entity-hanzi">{hanziSlot ?? key}</div>
-      </div>
-      {wantMeaning && meaning && (
-        <div className="entity-meaning">
-          {meaning}
-          {pos && (
-            <span className="entity-pos" style={{ color: POS_COLOR[pos] }}>
-              {" "}
-              {POS_LABEL[pos]}
-            </span>
-          )}
-        </div>
-      )}
-      {trailing}
-    </div>
+      {body}
+    </button>
   );
 }
+
+const NO_DEFS: string[] = [];

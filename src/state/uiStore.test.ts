@@ -1,17 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useUIStore } from "./uiStore";
 
-beforeEach(() => {
-  useUIStore.setState({
-    query: "",
-    debouncedQuery: "",
-    searchMode: "all",
-    searching: false,
-    showReview: false,
-    showExplore: false,
-    showSignIn: false,
-  });
-});
+beforeEach(() => useUIStore.setState({ query: "", page: "words", half: "words" }));
 
 describe("useUIStore", () => {
   it("updates query", () => {
@@ -19,13 +9,10 @@ describe("useUIStore", () => {
     expect(useUIStore.getState().query).toBe("nǐ");
   });
 
-  it("page flags toggle independently", () => {
-    useUIStore.getState().setShowReview(true);
-    expect(useUIStore.getState().showReview).toBe(true);
-    expect(useUIStore.getState().showExplore).toBe(false);
-    useUIStore.getState().setShowExplore(true);
-    useUIStore.getState().setShowReview(false);
-    expect(useUIStore.getState().showReview).toBe(false);
-    expect(useUIStore.getState().showExplore).toBe(true);
+  it("keeps the Words half while other pages open", () => {
+    useUIStore.getState().setHalf("components");
+    useUIStore.getState().setPage("practice");
+    useUIStore.getState().setPage("words");
+    expect(useUIStore.getState().half).toBe("components");
   });
 });

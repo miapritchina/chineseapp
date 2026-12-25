@@ -3,14 +3,18 @@ import { useDictCtx } from "../state/contexts";
 import { autoSpeak, stopSpeech } from "../lib/speech";
 import { buildPairsBoard, tilesMatch, PAIRS_PER_BOARD, type PairTile } from "../lib/pairs";
 import { resolveCrossRefs } from "../lib/gloss";
-import { PageHeader } from "./ui/PageHeader";
+import { fitSize, zhSize } from "../lib/hanzi";
+import { Entity } from "./Entity";
+import { GameRoundEnd } from "./GameRoundEnd";
+import { WordList } from "./WordList";
+import { DrillShell } from "./ui/DrillShell";
 import { EmptyState } from "./ui/EmptyState";
 
 interface Props {
   // Candidate words, due-first (App builds it).
   words: string[];
   onClose: () => void;
-  onOpenEntity?: (key: string) => void;
+  onOpenEntity: (key: string) => void;
 }
 
 const GLOSS_MAX = 40;
@@ -24,9 +28,6 @@ export function PairsPage({ words, onClose, onOpenEntity }: Props) {
   const [ready, setReady] = useState(false);
   const [faceUp, setFaceUp] = useState<number[]>([]);
   const [matched, setMatched] = useState<Set<number>>(() => new Set());
-  const [moves, setMoves] = useState(0);
-  const startRef = useRef<number>(Date.now());
-  const [elapsed, setElapsed] = useState<number | null>(null);
   const flipTimer = useRef<number | null>(null);
 
   const glossOf = (w: string) => {
@@ -54,21 +55,16 @@ export function PairsPage({ words, onClose, onOpenEntity }: Props) {
     setBoard(buildPairsBoard(words.slice(0, 60), glossOf));
     setFaceUp([]);
     setMatched(new Set());
-    setMoves(0);
-    setElapsed(null);
-    startRef.current = Date.now();
   };
 
   if (board === null) {
     return (
-      <div className="review-root">
-        <PageHeader onBack={onClose} tag="Pairs" progress="" />
+      <DrillShell label="Pairs" onClose={onClose}>
         <EmptyState
-          variant="review"
-          title={ready ? "Not enough material." : "Dealing…"}
+          title={ready ? "Not enough words yet." : "Dealing…"}
           hint={ready ? `Pairs needs ${PAIRS_PER_BOARD} words with dictionary meanings.` : ""}
         />
-      </div>
+      </DrillShell>
     );
   }
 
@@ -79,14 +75,9 @@ export function PairsPage({ words, onClose, onOpenEntity }: Props) {
     const next = [...faceUp, t.id];
     setFaceUp(next);
     if (next.length < 2) return;
-    setMoves((n) => n + 1);
     const [a, b] = next.map((id) => board.find((x) => x.id === id)!);
     if (tilesMatch(a, b)) {
-      setMatched((prev) => {
-        const m = new Set(prev).add(a.id).add(b.id);
-        if (m.size === board.length) setElapsed(Math.round((Date.now() - startRef.current) / 1000));
-        return m;
-      });
+      setMatched((prev) => new Set(prev).add(a.id).add(b.id));
       setFaceUp([]);
       autoSpeak(a.word);
     } else {
@@ -95,58 +86,45 @@ export function PairsPage({ words, onClose, onOpenEntity }: Props) {
     }
   };
 
+  if (done) {
+    return (
+      <GameRoundEnd label="Pairs" title="All matched" onAgain={dealAgain} onClose={onClose}>
+        <WordList
+          title="On this board"
+          words={[...new Set(board.map((t) => t.word))]}
+          onOpen={onOpenEntity}
+        />
+      </GameRoundEnd>
+    );
+  }
+
   return (
-    <div className="review-root">
-      <PageHeader
-        onBack={onClose}
-        tag="Pairs"
-        progress={`${matched.size / 2} / ${PAIRS_PER_BOARD}`}
-      />
-      <div className="pairs-body">
-        <div className="pairs-grid">
-          {board.map((t) => {
-            const up = faceUp.includes(t.id) || matched.has(t.id);
-            return (
-              <button
-                key={t.id}
-                type="button"
-                className={`pairs-tile${up ? " is-up" : ""}${matched.has(t.id) ? " is-matched" : ""}${
-                  t.kind === "hanzi" ? " is-hanzi" : ""
-                }`}
-                onClick={() => tapTile(t)}
-                aria-label={up ? t.text : "Face-down tile"}
-              >
-                {up ? t.text : "？"}
-              </button>
-            );
-          })}
-        </div>
-        <div className="pairs-status">{moves} moves</div>
-        {done && (
-          <div className="forge-end">
-            <div className="forge-end-title">
-              🎉 All matched — {moves} moves · {elapsed}s
-            </div>
-            {onOpenEntity && (
-              <div className="pairs-review-row">
-                {[...new Set(board.map((t) => t.word))].map((w) => (
-                  <button
-                    key={w}
-                    type="button"
-                    className="sort-pill"
-                    onClick={() => onOpenEntity(w)}
-                  >
-                    {w}
-                  </button>
-                ))}
-              </div>
-            )}
-            <button type="button" className="review-btn review-btn-reveal" onClick={dealAgain}>
-              Deal again
+    <DrillShell label="Pairs" onClose={onClose}>
+      <div className="grid pairs">
+        {board.map((t) => {
+          const isDone = matched.has(t.id);
+          const up = isDone || faceUp.includes(t.id);
+          return (
+            <button
+              key={t.id}
+              type="button"
+              className={`pair${isDone ? " is-done" : ""}${up ? "" : " is-down"}`}
+              onClick={() => tapTile(t)}
+              aria-label={up ? t.text : "Face-down tile"}
+            >
+              {!up ? (
+                <span className="zh" style={zhSize(104)}>
+                  〇
+                </span>
+              ) : t.kind === "hanzi" ? (
+                <Entity itemKey={t.text} size={fitSize(t.text, 112, 109)} />
+              ) : (
+                t.text
+              )}
             </button>
-          </div>
-        )}
+          );
+        })}
       </div>
-    </div>
+    </DrillShell>
   );
 }

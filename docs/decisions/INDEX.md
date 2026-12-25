@@ -27,12 +27,13 @@ number never changes, even if the ADR is superseded.
 | 0015 | [Focus mode repeats problem words within one session](0015-focus-mode-same-session-repetition.md) | Accepted |
 | 0016 | [Character↔word attention loop](0016-character-word-attention-loop.md) | Accepted |
 | 0017 | [Flashcards is a derived view, not a new data feature](0017-flashcards-derived-no-new-state.md) | Accepted |
-| 0018 | [Ship pre-generated mnemonic seeds, not a live LLM call](0018-pregenerated-mnemonic-seeds.md) | Accepted |
+| 0018 | [Ship pre-generated mnemonic seeds, not a live LLM call](0018-pregenerated-mnemonic-seeds.md) | Superseded by 0024 |
 | 0019 | [Measure real usage with PostHog before reorganizing practice](0019-measure-usage-before-reorganizing.md) | Accepted |
 | 0020 | [Use PostHog's full free feature set (personal project)](0020-posthog-full-free-feature-set.md) | Accepted |
 | 0021 | [Sentence bank: Tatoeba, cut into words at build time, shipped static](0021-static-tatoeba-sentence-bank.md) | Accepted |
 | 0022 | [Dao page: received text, own glosses, no copyrighted translation](0022-dao-text-and-translations.md) | Superseded by 0023 |
 | 0023 | [Dao page: only Hatcher's wording, imported once into the owner's account](0023-dao-book-private-import.md) | Accepted |
+| 0024 | [Characters first: one quiet design for every screen](0024-characters-first-design.md) | Accepted |
 
 ## Writing a new ADR
 

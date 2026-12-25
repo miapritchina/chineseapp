@@ -60,7 +60,6 @@ function renderPage(words: string[], onOpenEntity = vi.fn()) {
         error: null,
       }}
       chars={{ chars: {}, ready: true }}
-      mnemonics={{ get: () => null, save: () => {}, clear: () => {} }}
       auth={{
         user: null,
         loading: false,
@@ -79,17 +78,20 @@ beforeEach(() => vi.clearAllMocks());
 describe("ContextPage", () => {
   it("shows the word marked inside its sentence and hides the answer until tapped", () => {
     renderPage(["银行"]);
-    expect(document.querySelector(".context-token.is-target")?.textContent).toBe("银行");
+    const target = document.querySelector(".sentence .is-gold")!;
+    expect(target.querySelector(".zh")?.textContent).toBe("银行");
+    expect(target.querySelector(".py.is-hidden")).not.toBeNull();
     expect(screen.queryByText("I work in a bank.")).toBeNull();
     expect(autoSpeak).toHaveBeenCalledWith("银行");
 
     fireEvent.click(screen.getByLabelText("Tap anywhere to check"));
     expect(screen.getByText("I work in a bank.")).toBeTruthy();
     expect(screen.getByText("bank")).toBeTruthy();
-    expect(document.querySelector(".context-token.is-target")?.textContent).toBe("yín háng银行");
+    expect(document.querySelector(".sentence .is-hidden")).toBeNull();
+    expect(document.querySelector(".sentence .is-gold")?.textContent).toBe("yín háng银行");
   });
 
-  it("opens a sentence word's sheet only after the reveal", () => {
+  it("opens a sentence word only after the reveal", () => {
     const onOpenEntity = renderPage(["银行"]);
     fireEvent.click(screen.getByText("工作"));
     expect(onOpenEntity).not.toHaveBeenCalled();
@@ -99,12 +101,12 @@ describe("ContextPage", () => {
 
   it("ends the round with the score and the missed words, ungraded", () => {
     renderPage(["银行", "朋友"]);
-    for (const answer of ["Missed it", "Had it"]) {
+    for (const answer of ["Forgot", "Knew it"]) {
       fireEvent.click(screen.getByLabelText("Tap anywhere to check"));
       fireEvent.click(screen.getByText(answer));
     }
     expect(screen.getByText("1 of 2 recalled")).toBeTruthy();
-    expect(document.querySelectorAll(".pairs-review-row .sort-pill")).toHaveLength(1);
+    expect(document.querySelectorAll(".list-row")).toHaveLength(1);
     expect(track).toHaveBeenCalledWith("game_round_end", {
       game: "context",
       right: 1,

@@ -126,14 +126,18 @@ export function useSavedSentences({ userId }: Opts) {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   const add = useCallback(
     (s: { keys: string[]; hanzi: string; pinyin: string }) => {
       if (s.keys.length === 0 || !s.hanzi) return;
       const now = Date.now();
-      const row: SavedSentence = { keys: [...s.keys], hanzi: s.hanzi, pinyin: s.pinyin, savedAt: now };
+      const row: SavedSentence = {
+        keys: [...s.keys],
+        hanzi: s.hanzi,
+        pinyin: s.pinyin,
+        savedAt: now,
+      };
       setItems((prev) => {
         const merged = sortNewest([row, ...prev.filter((x) => x.hanzi !== s.hanzi)]);
         persistLocal(merged);

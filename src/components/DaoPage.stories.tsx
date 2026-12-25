@@ -37,7 +37,7 @@ const withoutBook = withBook.map((ch) => ({
 }));
 
 const meta = {
-  title: "Pages/DaoPage",
+  title: "Read/DaoPage",
   component: DaoPage,
   parameters: { layout: "fullscreen" },
   args: {

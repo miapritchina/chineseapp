@@ -22,8 +22,8 @@ export default defineConfig({
         start_url: BASE,
         scope: BASE,
         display: 'standalone',
-        background_color: '#faf8f4',
-        theme_color: '#faf8f4',
+        background_color: '#fbf8f1',
+        theme_color: '#fbf8f1',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
@@ -44,9 +44,7 @@ export default defineConfig({
         globIgnores: ['**/data-chars.json', '**/phonetic-components.json'],
         // /storybook/ is real files copied into the site AFTER the Vite
         // build — a SPA navigate-fallback to index.html would shadow it.
-        // (The network/ + components/ graph pages retired in v109 —
-        // replaced by the in-app Explore page.)
-        navigateFallbackDenylist: [/\/storybook\//],
+                navigateFallbackDenylist: [/\/storybook\//],
         runtimeCaching: [
           {
             // Dictionary + phonetics data: serve cached, refresh behind.
@@ -58,13 +56,13 @@ export default defineConfig({
             },
           },
           {
-            // Self-hosted hanzi display fonts (v133) — big subsetted
-            // woff2, too heavy to precache; cached on first use.
+            // Self-hosted fonts — big subsetted woff2, too heavy to
+            // precache; cached on first use.
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes('/fonts/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'hanzi-fonts',
-              expiration: { maxEntries: 16 },
+              expiration: { maxEntries: 24 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

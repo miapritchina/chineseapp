@@ -1,12 +1,12 @@
 # Chinese-character learning app
 
 Mobile-first web app for learning Chinese characters — search,
-decomposition tree, four-tier status model, FSRS-scheduled review.
+decomposition tree, FSRS-scheduled review.
 Live at https://miapritchina.github.io/chineseapp/.
 
-One React app: search, saved-words shelf, SRS review drills, the
-Explore browser (words ↔ characters ↔ components), a 三字经 reader,
-a 道德经 study page, and a sentence composer.
+One React app in three tabs: Words (search, saved words, the components
+they are built from), Practice (SRS review drills and games) and Read
+(三字经, 道德经 and a sentence composer).
 
 ## Stack
 
@@ -34,7 +34,7 @@ The project's documentation lives in two places:
 - **[`docs/`](docs/INDEX.md)** — everything else, organized:
   - [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) — how the app is shaped
   - [`docs/decisions/`](docs/decisions/INDEX.md) — ADRs (the *why* for specific calls)
-  - [`docs/design-system/`](docs/design-system/INDEX.md) — tokens, type scale, component inventory
+  - [`docs/design-system/`](docs/design-system/INDEX.md) — design rules, colour, type
   - [`docs/product/`](docs/product/INDEX.md) — UX redesign spec, QA findings, card-type catalog
   - [`docs/archive/`](docs/INDEX.md) — historical handoff prompts
 
@@ -59,6 +59,6 @@ Unspecified.
   sentence carries its Tatoeba id; the app links to the sentence's page,
   which names its author. The sentences were converted to simplified
   script and cut into words.
-- Dao page fonts: [LXGW WenKai TC](https://github.com/lxgw/LxgwWenkaiTC)
+- Fonts: [LXGW WenKai GB](https://github.com/lxgw/LxgwWenkaiGB)
   (subset) and [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant),
   both under the [SIL Open Font License 1.1](https://openfontlicense.org/).

@@ -19,7 +19,6 @@ const stubProviderProps = {
     error: null,
   },
   chars: { chars: {}, ready: true },
-  mnemonics: { get: () => null, save: () => {}, clear: () => {} },
   auth: {
     user: null,
     loading: false,

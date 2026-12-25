@@ -112,12 +112,16 @@ describe("DaoPage", () => {
   });
 
   it("opens the chapter grid from the title and jumps", () => {
-    renderPage({ marks: new Map([["1.a", mark(true, 5)]]) });
-    fireEvent.click(screen.getByRole("button", { name: "Chapter 1. Choose a chapter" }));
-    expect(screen.queryByText("1 of 3 lines finished")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Chapter 2, 0 of 1/ }));
-    expect(screen.queryByText("the whole")).not.toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    renderPage({
+      marks: new Map([
+        ["1.a", mark(true, 5)],
+        ["1.b", mark(true, 6)],
+      ]),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Chapter 2. Choose a chapter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chapter 1, finished" }));
+    expect(screen.queryByText("to hate")).not.toBeNull();
+    expect(screen.queryByRole("group", { name: "Chapters" })).toBeNull();
   });
 });
 
