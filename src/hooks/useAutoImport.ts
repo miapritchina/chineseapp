@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase";
-import { decodeWords, looksLikeShareToken } from "../lib/share";
+import { asWordList, decodeWords, looksLikeShareToken } from "../lib/share";
 import type { useSaved } from "./useSaved";
 
 // Three one-shot import side-effects that run on first load after auth
@@ -40,19 +40,8 @@ export function useAutoImport(opts: { saved: SavedHook; authLoading: boolean }) 
         const resp = await fetch(target.toString());
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const json: unknown = await resp.json();
-        let items: string[] | null = null;
-        if (Array.isArray(json)) {
-          items = json.filter((x): x is string => typeof x === "string");
-        } else if (
-          json &&
-          typeof json === "object" &&
-          Array.isArray((json as { saved?: unknown }).saved)
-        ) {
-          items = (json as { saved: unknown[] }).saved.filter(
-            (x): x is string => typeof x === "string",
-          );
-        }
-        if (!items || items.length === 0) {
+        const items = asWordList((json as { saved?: unknown } | null)?.saved ?? json);
+        if (!items) {
           alert("Import URL did not return a valid saved-words file.");
           return;
         }
@@ -91,15 +80,8 @@ export function useAutoImport(opts: { saved: SavedHook; authLoading: boolean }) 
           for (const fn of ["get_profile_words", "get_shared_words"]) {
             try {
               const { data, error } = await supabase.rpc(fn, { p_token: value });
-              if (!error && Array.isArray(data)) {
-                const list = (data as unknown[]).filter(
-                  (x): x is string => typeof x === "string" && x.length > 0,
-                );
-                if (list.length > 0) {
-                  items = list;
-                  break;
-                }
-              }
+              items = error ? null : asWordList(data);
+              if (items) break;
             } catch {
               /* RPC missing, offline, etc. — try the next resolver */
             }

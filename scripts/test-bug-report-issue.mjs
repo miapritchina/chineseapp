@@ -62,7 +62,13 @@ test("body carries the note and the reproduction context", () => {
 });
 
 test("body omits empty context fields (no blank table rows)", () => {
-  const b = issueBody({ id: sample.id, note: "just this", created_at: "", user_id: null, context: {} });
+  const b = issueBody({
+    id: sample.id,
+    note: "just this",
+    created_at: "",
+    user_id: null,
+    context: {},
+  });
   assert.ok(b.includes("just this"));
   assert.ok(!b.includes("| Version |"));
   assert.ok(!b.includes("| Viewport |"));
@@ -73,10 +79,23 @@ test("body escapes pipe characters in device strings", () => {
   assert.ok(b.includes("a\\|b\\|c"));
 });
 
-test("a signed-in reporter's id shows instead of anonymous", () => {
+test("the public issue never carries the reporter's account id", () => {
   const b = issueBody({ ...sample, user_id: "abc-123" });
-  assert.ok(b.includes("| Reporter | abc-123 |"));
-  assert.ok(!b.includes("| Reporter | anonymous |"));
+  assert.ok(b.includes("| Reporter | signed in |"));
+  assert.ok(!b.includes("abc-123"));
+});
+
+test("a report can't ping people, inject markup or break the table", () => {
+  const hostile = {
+    ...sample,
+    note: "hi @someone\n<img src=x>\n# Heading",
+    context: { ...sample.context, page: "Home\n\n@team <b>" },
+  };
+  const b = issueBody(hostile);
+  assert.ok(!/@(someone|team)/.test(b + issueTitle(hostile)));
+  assert.ok(!b.includes("<img") && !b.includes("<b>"));
+  assert.ok(b.includes("> # Heading"));
+  assert.match(b, /\| Page \| Home @.team &lt;b> \|/);
 });
 
 let failures = 0;

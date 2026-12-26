@@ -7,8 +7,6 @@ const stubProviderProps = {
     saved: new Set<string>(["你好"]),
     savedList: [{ word: "你好", savedAt: 1 }],
     learned: new Set<string>(),
-    wrote: new Set<string>(),
-    review: new Set<string>(),
     getStatus: () => "saved" as const,
     setStatus: () => {},
   },

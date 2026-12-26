@@ -4,7 +4,7 @@
 // display time. Resolution is cache-only (lookup = findWord); callers
 // ensureCached the targets so the meaning fills in as it lands.
 
-import type { Word } from "./types";
+import type { Char, Word } from "./types";
 
 const XREF =
   /^((?:erhua |old |archaic )?variant of)\s+([㐀-鿿]+)(?:\|([㐀-鿿]+))?(?:\s*\[([^\]]*)\])?\s*$/i;
@@ -39,4 +39,15 @@ export function tidyGloss(def: string): string {
     .replace(/([㐀-鿿]+)\|([㐀-鿿]+)/g, "$2")
     .replace(/([㐀-鿿])\[([^\]]+)\]/g, "$1 ($2)")
     .replace(/\u200b/g, "");
+}
+
+// The first meanings of a word or character on one line, as a drill's
+// question.
+export function shortGloss(
+  key: string,
+  findWord: (key: string) => Word | null,
+  chars: Record<string, Char>,
+): string {
+  const defs = (findWord(key) ?? chars[key])?.definitions ?? [];
+  return resolveCrossRefs(defs, findWord).slice(0, 3).join("; ");
 }

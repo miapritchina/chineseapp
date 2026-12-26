@@ -4,7 +4,7 @@ import type { Char, Word } from "../lib/types";
 import type { Status, SavedEntry } from "../hooks/useSaved";
 
 // Three contexts targeting the most-prop-drilled value sets:
-//   SavedCtx — the four-tier saved/learned/wrote/review state + setters
+//   SavedCtx — the saved words and their status + setters
 //   DictCtx  — word lookup + ensure-cached + search
 //   CharsCtx — the static data-chars.json map
 // Plus AuthCtx (page-level guards). Kept separate so a re-render in one doesn't
@@ -17,8 +17,6 @@ export interface SavedCtxValue {
   saved: Set<string>;
   savedList: SavedEntry[];
   learned: Set<string>;
-  wrote: Set<string>;
-  review: Set<string>;
   getStatus: (key: string) => Status | null;
   setStatus: (key: string, next: Status | null) => void;
 }

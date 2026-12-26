@@ -24,68 +24,36 @@
     <link rel="preload" href="%BASE_URL%fonts/hanzi-kai-1.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
     <link rel="preconnect" href="https://oigbbgtzzqiceetasayy.supabase.co" />
-    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.7/dist/hanzi-writer.min.js"></script>
-    <!-- Diagnostic shim. Mobile users can't open dev tools; if the React app
-         fails to mount this paints the cause directly onto the page. -->
+    <!-- Phones have no console: if the app never starts, say why on the page.
+         Once it has started (src/main.tsx sets appStarted), errors are its own
+         business. -->
     <script>
       (function () {
-        function paint(label, body) {
-          var box = document.getElementById('error-overlay');
-          if (!box) {
-            box = document.createElement('div');
-            box.id = 'error-overlay';
-            box.style.cssText =
-              'position:fixed;inset:0;z-index:99999;background:#fff8e1;color:#7a3b00;' +
-              'font:12px/1.4 ui-monospace,Menlo,monospace;padding:14px;overflow:auto;' +
-              'white-space:pre-wrap;word-break:break-word;';
-            (document.body || document.documentElement).appendChild(box);
-          }
-          var prev = box.textContent || '';
-          box.textContent = (label + '\n\n' + body + '\n\n' + prev).slice(0, 8000);
+        var problems = [];
+        function note(text) {
+          problems.push(text);
+          if (window.appStarted || problems.length > 20) return;
+          var box = document.getElementById('start-error');
+          if (box) box.textContent = problems.join('\n\n');
         }
-        function fmtErr(e) {
-          if (!e) return String(e);
-          if (e instanceof Error) return e.name + ': ' + e.message + '\n' + (e.stack || '');
-          try { return JSON.stringify(e, Object.getOwnPropertyNames(e)); } catch (_) { return String(e); }
-        }
-        // Capture phase also sees every failed resource load (a blocked
-        // third-party script, a missing image): an event with no error and
-        // no message. Those must not cover a working app (BUG-20) — they
-        // are only listed if the app then fails to mount.
-        var failedLoads = [];
         window.addEventListener('error', function (ev) {
-          if (!ev.error && (!ev.message || ev.message === 'Script error.')) {
-            var t = ev.target || {};
-            failedLoads.push(t.src || t.href || ev.message || String(t.tagName || t));
-            return;
-          }
-          var src = ev.filename ? ' [' + ev.filename + ':' + ev.lineno + ':' + ev.colno + ']' : '';
-          paint('window error' + src, fmtErr(ev.error || ev.message));
+          var t = ev.target || {};
+          note(ev.error ? String(ev.error.stack || ev.error)
+            : 'failed to load: ' + (ev.message || t.src || t.href || t.tagName || '?'));
         }, true);
         window.addEventListener('unhandledrejection', function (ev) {
-          paint('unhandled rejection', fmtErr(ev.reason));
+          note('unhandled rejection: ' + String((ev.reason && ev.reason.stack) || ev.reason));
         });
-        // After 4s, if root is still empty, dump environment info so we can
-        // diagnose without dev tools.
         setTimeout(function () {
-          var root = document.getElementById('root');
-          if (root && root.childElementCount > 0) return;
-          var ls = {};
-          try {
-            for (var i = 0; i < localStorage.length; i++) {
-              var k = localStorage.key(i);
-              ls[k] = (localStorage.getItem(k) || '').slice(0, 120);
-            }
-          } catch (e) { ls = { error: fmtErr(e) }; }
-          var info = [
-            'URL: ' + location.href,
-            'UA:  ' + navigator.userAgent,
-            'failed to load: ' + (failedLoads.join(', ') || 'none'),
-            'localStorage:',
-            JSON.stringify(ls, null, 2),
-          ].join('\n');
-          paint('app did not mount within 4s', info);
-        }, 4000);
+          if (window.appStarted) return;
+          var box = document.createElement('pre');
+          box.id = 'start-error';
+          box.style.cssText = 'margin:0;padding:24px;white-space:pre-wrap;word-break:break-word;' +
+            'font:14px/1.5 ui-monospace,Menlo,monospace;';
+          box.textContent = ['The app is taking long to start. Reload the page, or send this:',
+            location.href, navigator.userAgent].concat(problems).join('\n\n');
+          document.body.insertBefore(box, document.body.firstChild);
+        }, 8000);
       })();
     </script>
   </head>

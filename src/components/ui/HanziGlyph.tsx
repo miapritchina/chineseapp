@@ -1,25 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import type HanziWriter from "hanzi-writer";
+import { loadHanziWriter } from "../../lib/strokes";
 
-// Consolidates the two near-identical HanziWriter mounts that were
-// inlined in the word page (animate mode) and ProductionCard (trace-quiz
-// mode). HanziWriter is a global script tag — when it's absent or the
-// per-char data fails to load, animate mode paints a plain-text
-// fallback and quiz mode reports via onError.
-//
-// Shared scaffolding: clear the container, read --ink / --line via
-// getComputedStyle, create the writer, and clean up on unmount
-// (cancelQuiz for quiz, null-out for animate). Re-runs only when `char`
-// changes — the single effect keyed on `char` is also the StrictMode
-// double-mount guard (cleanup runs between the doubled mounts).
-
-interface HWInstance {
-  animateCharacter?: () => void;
-  quiz?: (opts: {
-    onMistake?: (info: { totalMistakes: number; strokeNum: number }) => void;
-    onComplete?: (info: { totalMistakes: number }) => void;
-  }) => void;
-  cancelQuiz?: () => void;
-}
+// A character drawn stroke by stroke ("animate") or traced by the user
+// ("quiz"). Without its stroke data, animate shows the plain character and
+// quiz reports through onError.
 
 export interface HanziGlyphHandle {
   replay: () => void;
@@ -46,94 +31,66 @@ export const HanziGlyph = forwardRef<HanziGlyphHandle, Props>(function HanziGlyp
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const instanceRef = useRef<HWInstance | null>(null);
+  const writerRef = useRef<HanziWriter | null>(null);
 
   useImperativeHandle(ref, () => ({
-    replay: () => instanceRef.current?.animateCharacter?.(),
+    replay: () => void writerRef.current?.animateCharacter(),
   }));
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    el.innerHTML = "";
-
-    const HW = (window as unknown as { HanziWriter?: { create?: (...a: unknown[]) => HWInstance } })
-      .HanziWriter;
-
+    let cancelled = false;
     const size = Math.min(maxSize, el.clientWidth || maxSize);
-    const paintFallback = () => {
-      el.innerHTML = "";
-      const fb = document.createElement("div");
-      fb.className = "zh";
-      fb.style.setProperty("--s", String(size));
-      fb.textContent = char;
-      el.appendChild(fb);
+
+    const showPlain = () => {
+      const plain = document.createElement("div");
+      plain.className = "zh";
+      plain.style.setProperty("--s", String(size));
+      plain.textContent = char;
+      el.replaceChildren(plain);
+    };
+    const fail = () => {
+      if (cancelled) return;
+      if (mode === "quiz") onError?.("Couldn't load the strokes. Tap Skip.");
+      else showPlain();
     };
 
-    if (!HW || typeof HW.create !== "function") {
-      if (mode === "quiz") onError?.("Hanzi Writer not loaded.");
-      else paintFallback();
-      return;
-    }
-
-    const strokeColor = cssVar("--ink", "#222");
-    const outlineColor = cssVar("--line", "#ddd");
-    let writer: HWInstance | null = null;
-    try {
-      if (mode === "animate") {
-        writer = HW.create(el, char, {
+    if (mode === "animate") showPlain();
+    loadHanziWriter()
+      .then((HW) => {
+        if (cancelled) return;
+        el.replaceChildren();
+        const writer = HW.create(el, char, {
           width: size,
           height: size,
           padding,
           showOutline: true,
-          strokeAnimationSpeed: 1,
-          delayBetweenStrokes: 110,
-          strokeColor,
-          outlineColor,
-          onLoadCharDataError: paintFallback,
+          strokeColor: cssVar("--ink", "#222"),
+          outlineColor: cssVar("--line", "#ddd"),
+          onLoadCharDataError: fail,
+          ...(mode === "animate"
+            ? { strokeAnimationSpeed: 1, delayBetweenStrokes: 110 }
+            : { showCharacter: false, showHintAfterMisses: 1, highlightOnComplete: true }),
         });
-        instanceRef.current = writer;
-        writer?.animateCharacter?.();
-      } else {
-        writer = HW.create(el, char, {
-          width: size,
-          height: size,
-          padding,
-          showCharacter: false,
-          showOutline: true,
-          showHintAfterMisses: 1,
-          highlightOnComplete: true,
-          strokeColor,
-          outlineColor,
-        });
-        if (!writer) throw new Error("HanziWriter.create returned null");
-        instanceRef.current = writer;
-        writer.quiz?.({
-          onMistake: (info) => onMistake?.(info.totalMistakes, info.strokeNum),
-          onComplete: (info) => onComplete?.(info.totalMistakes),
-        });
-      }
-    } catch (err) {
-      if (mode === "quiz") {
-        console.error("HanziWriter quiz error for", char, err);
-        onError?.("Couldn't load stroke data. Tap Skip.");
-      } else {
-        paintFallback();
-      }
-    }
+        writerRef.current = writer;
+        if (mode === "animate") void writer.animateCharacter();
+        else {
+          void writer.quiz({
+            onMistake: (s) => onMistake?.(s.totalMistakes, s.strokeNum),
+            onComplete: (s) => onComplete?.(s.totalMistakes),
+          });
+        }
+      })
+      .catch(fail);
 
     return () => {
-      if (mode === "quiz") {
-        try {
-          instanceRef.current?.cancelQuiz?.();
-        } catch {
-          /* ignore */
-        }
-      }
-      instanceRef.current = null;
+      cancelled = true;
+      if (mode === "quiz") writerRef.current?.cancelQuiz();
+      writerRef.current = null;
+      el.replaceChildren();
     };
-    // onMistake/onComplete/onError are intentionally excluded — the
-    // writer is mounted per `char`, not per callback identity.
+    // The writer lives as long as the character, not as the callbacks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [char, mode, maxSize, padding]);
 

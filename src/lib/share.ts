@@ -27,10 +27,19 @@ export const SHARE_PARAM = "share";
 
 // ── Inline payload (lz-string, with a legacy base64 fallback) ──────────
 
-function asWordList(parsed: unknown): string[] | null {
+// What a link or a file may add to someone's list: words with at least one
+// Chinese character, no longer than the dictionary's longest, in a sane
+// number.
+const MAX_WORDS = 5000;
+const MAX_WORD_LENGTH = 32;
+
+export function asWordList(parsed: unknown): string[] | null {
   if (!Array.isArray(parsed)) return null;
-  const words = parsed.filter((x): x is string => typeof x === "string" && x.length > 0);
-  return words.length > 0 ? words : null;
+  const words = parsed.filter(
+    (x): x is string =>
+      typeof x === "string" && x.length <= MAX_WORD_LENGTH && /\p{Script=Han}/u.test(x),
+  );
+  return words.length > 0 ? [...new Set(words)].slice(0, MAX_WORDS) : null;
 }
 
 function fromLegacyBase64Url(token: string): unknown {

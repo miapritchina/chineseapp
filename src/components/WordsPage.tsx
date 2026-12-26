@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { PhoneticComponent } from "../hooks/usePhoneticComponents";
+import { useWordSearch } from "../hooks/useWordSearch";
 import { HASH } from "../lib/routes";
-import type { Word } from "../lib/types";
 import { useUIStore, type WordsHalf } from "../state/uiStore";
 import { ComponentTable, type ComponentScope } from "./ComponentTable";
 import { ResultsList } from "./ResultsList";
@@ -22,7 +22,6 @@ const SCOPES = [
 
 interface Props {
   components: PhoneticComponent[];
-  results: Word[];
   weakness: Map<string, number>;
   onOpenWord: (word: string) => void;
   onOpenChar: (char: string) => void;
@@ -30,17 +29,16 @@ interface Props {
 
 // The Words tab: the user's words, or the components characters are made
 // of, under one search field.
-export function WordsPage({ components, results, weakness, onOpenWord, onOpenChar }: Props) {
+export function WordsPage({ components, weakness, onOpenWord, onOpenChar }: Props) {
   const query = useUIStore((s) => s.query);
   const setQuery = useUIStore((s) => s.setQuery);
-  const debouncedQuery = useUIStore((s) => s.debouncedQuery);
-  const searching = useUIStore((s) => s.searching);
   const half = useUIStore((s) => s.half);
   const setHalf = useUIStore((s) => s.setHalf);
+  const search = useWordSearch();
   const [sortMode, setSortMode] = useState<SortMode>(loadSortMode);
   const [scope, setScope] = useState<ComponentScope>("all");
 
-  const isSearch = debouncedQuery.trim() !== "";
+  const isSearch = search.query.trim() !== "";
   const showResults = half === "words" && isSearch;
   const placeholder = HALVES.find(([h]) => h === half)![2];
 
@@ -51,7 +49,7 @@ export function WordsPage({ components, results, weakness, onOpenWord, onOpenCha
           <SearchBar
             value={query}
             onChange={setQuery}
-            onEnter={() => showResults && results[0] && onOpenWord(results[0].word)}
+            onEnter={() => showResults && search.results[0] && onOpenWord(search.results[0].word)}
             placeholder={placeholder}
             label={half === "words" ? "Search words" : "Search components"}
           />
@@ -101,7 +99,7 @@ export function WordsPage({ components, results, weakness, onOpenWord, onOpenCha
           <ComponentTable
             components={components}
             scope={scope}
-            query={debouncedQuery}
+            query={search.query}
             onOpenChar={onOpenChar}
             onOpenWord={onOpenWord}
           />
@@ -112,10 +110,10 @@ export function WordsPage({ components, results, weakness, onOpenWord, onOpenCha
             weakness={weakness}
             sortMode={sortMode}
           />
-        ) : searching && results.length === 0 ? (
+        ) : search.searching && search.results.length === 0 ? (
           <EmptyState title="Searching…" />
         ) : (
-          <ResultsList matches={results} onOpen={onOpenWord} />
+          <ResultsList matches={search.results} onOpen={onOpenWord} />
         )}
       </div>
     </main>

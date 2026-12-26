@@ -4,7 +4,7 @@ import { useCharsCtx, useDictCtx, useSavedCtx } from "../state/contexts";
 import { buildFocusQueue } from "../lib/focus";
 import { pickDrillFontStack } from "../lib/fonts";
 import { scoreToRating, type RatingName } from "../lib/fsrs";
-import { crossRefTargets, resolveCrossRefs } from "../lib/gloss";
+import { crossRefTargets, shortGloss } from "../lib/gloss";
 import type { Facet, ItemKind } from "../lib/types";
 import { DrillShell } from "./ui/DrillShell";
 import { EmptyState } from "./ui/EmptyState";
@@ -78,13 +78,7 @@ export function FocusPage({
     );
   }
 
-  const glossOf = (key: string) => {
-    const w = findWord(key);
-    const cd = chars?.[key];
-    return resolveCrossRefs(w ? w.definitions || [] : cd?.definitions || [], findWord)
-      .slice(0, 3)
-      .join("; ");
-  };
+  const gloss = shortGloss(current.word, findWord, chars);
   const savedWords = savedList.map((s) => s.word);
   const advance = () => setIndex((i) => i + 1);
 
@@ -118,7 +112,7 @@ export function FocusPage({
         <ReverseRecognitionCard
           key={stepKey}
           answer={current.word}
-          gloss={glossOf(current.word)}
+          gloss={gloss}
           savedWords={savedWords}
           onScore={advance}
           onOpenEntity={onOpenEntity}
@@ -128,7 +122,7 @@ export function FocusPage({
         <ClozeCharCard
           key={stepKey}
           word={current.word}
-          gloss={glossOf(current.word)}
+          gloss={gloss}
           savedWords={savedWords}
           onScore={(score, failedChar) => {
             onGrade(current.word, scoreToRating(score), "word", "clozeChar", score);
@@ -142,7 +136,7 @@ export function FocusPage({
         <ReverseRecognitionCard
           key={stepKey}
           answer={current.word}
-          gloss={glossOf(current.word)}
+          gloss={gloss}
           savedWords={savedWords}
           onScore={(score) => {
             // Problem CHARACTERS (v136) aren't saved as words — their

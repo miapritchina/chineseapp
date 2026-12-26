@@ -1,194 +1,140 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { logCloudError, selectAll, writeAll } from "../lib/cloudRows";
 import { supabase } from "../lib/supabase";
+import { useCloudMap, type CloudMapConfig, type CloudMapCopy } from "./useCloudMap";
 
-// Saved sentences for the Sentence Studio. Source of truth: Supabase
-// table `user_sentences`, PK (user_id, hanzi) — so re-saving the same
-// sentence just bumps its created_at. localStorage is an offline
-// read-cache only. On sign-in the cloud rows win on conflict; sentences
-// created offline are uploaded.
+// Sentences saved in the Sentence Studio, keyed by their characters: saving
+// one again only makes it the newest.
 
+const TABLE = "user_sentences";
 const KEY = "e2.sentences";
-const NO_TABLE = /relation .*user_sentences.*does not exist/i;
 
 export interface SavedSentence {
-  // Ordered saved-word keys — same shape as the composer draft, so
-  // loading one back is just `replace(keys)`.
+  // The words in order, as the composer draft keeps them.
   keys: string[];
-  // The composed hanzi string — also the identity (PK with user_id).
   hanzi: string;
   pinyin: string;
   savedAt: number;
 }
 
-function loadLocal(): SavedSentence[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const out: SavedSentence[] = [];
-    for (const s of parsed) {
-      if (!s || typeof s !== "object") continue;
-      if (typeof s.hanzi !== "string" || !Array.isArray(s.keys)) continue;
-      out.push({
-        hanzi: s.hanzi,
-        keys: s.keys.filter((x: unknown): x is string => typeof x === "string"),
-        pinyin: typeof s.pinyin === "string" ? s.pinyin : "",
-        savedAt: typeof s.savedAt === "number" ? s.savedAt : Date.now(),
-      });
-    }
-    return out;
-  } catch {
-    return [];
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+
+function toMap(rows: unknown): Map<string, SavedSentence> {
+  const out = new Map<string, SavedSentence>();
+  if (!Array.isArray(rows)) return out;
+  for (const s of rows as Partial<SavedSentence>[]) {
+    if (typeof s?.hanzi !== "string" || !Array.isArray(s.keys)) continue;
+    out.set(s.hanzi, {
+      hanzi: s.hanzi,
+      keys: strings(s.keys),
+      pinyin: s.pinyin ?? "",
+      savedAt: s.savedAt ?? Date.now(),
+    });
   }
+  return out;
 }
 
-function persistLocal(items: SavedSentence[]) {
+function load(): CloudMapCopy<SavedSentence> {
   try {
-    localStorage.setItem(KEY, JSON.stringify(items));
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    // Before v175: a bare list, with no record of the last sync.
+    if (Array.isArray(stored)) return { items: toMap(stored), base: null };
+    if (stored) return { items: toMap(stored.items), base: stored.base && toMap(stored.base) };
+  } catch {
+    /* unreadable: start from the cloud */
+  }
+  return { items: new Map(), base: null };
+}
+
+function persist({ items, base }: CloudMapCopy<SavedSentence>) {
+  try {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ items: [...items.values()], base: base && [...base.values()] }),
+    );
   } catch {
     /* quota / private mode */
   }
 }
 
-function sortNewest(items: SavedSentence[]): SavedSentence[] {
-  return [...items].sort((a, b) => b.savedAt - a.savedAt);
+interface Row {
+  hanzi: string;
+  keys: unknown;
+  pinyin: string | null;
+  created_at: string;
 }
 
-interface Opts {
-  userId: string | null;
-}
-
-export function useSavedSentences({ userId }: Opts) {
-  const [items, setItems] = useState<SavedSentence[]>(() => sortNewest(loadLocal()));
-  const lastUserRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!userId) {
-      lastUserRef.current = null;
-      return;
-    }
-    if (lastUserRef.current === userId) return;
-    lastUserRef.current = userId;
-    let cancelled = false;
-    (async () => {
-      const localBefore = loadLocal();
-      const { data, error } = await supabase
-        .from("user_sentences")
+const CONFIG: CloudMapConfig<SavedSentence> = {
+  load,
+  persist,
+  fetchAll: async (userId) => {
+    const rows = await selectAll<Row>(TABLE, (from, to) =>
+      supabase
+        .from(TABLE)
         .select("hanzi, keys, pinyin, created_at")
         .eq("user_id", userId)
-        .order("created_at", { ascending: false });
-      if (cancelled) return;
-      if (error) {
-        if (!NO_TABLE.test(error.message || "")) {
-          console.warn("user_sentences load failed:", error);
-        }
-        return;
-      }
-      type Row = { hanzi: string; keys: unknown; pinyin: string | null; created_at: string };
-      const remote = new Map<string, SavedSentence>();
-      for (const r of (data || []) as Row[]) {
-        remote.set(r.hanzi, {
-          hanzi: r.hanzi,
-          keys: Array.isArray(r.keys)
-            ? (r.keys as unknown[]).filter((x): x is string => typeof x === "string")
-            : [],
-          pinyin: r.pinyin ?? "",
-          savedAt: new Date(r.created_at).getTime(),
-        });
-      }
-      // DB wins on conflict; keep local-only items (uploaded below).
-      setItems((prev) => {
-        const byHanzi = new Map<string, SavedSentence>();
-        for (const s of prev) byHanzi.set(s.hanzi, s);
-        for (const [h, r] of remote) byHanzi.set(h, r);
-        const merged = sortNewest([...byHanzi.values()]);
-        persistLocal(merged);
-        return merged;
-      });
-      const toUpload = localBefore.filter((s) => !remote.has(s.hanzi));
-      if (toUpload.length > 0) {
-        const rows = toUpload.map((s) => ({
-          user_id: userId,
-          hanzi: s.hanzi,
-          keys: s.keys,
-          pinyin: s.pinyin,
-          created_at: new Date(s.savedAt).toISOString(),
-        }));
-        const { error: upErr } = await supabase
-          .from("user_sentences")
-          .upsert(rows, { onConflict: "user_id,hanzi" });
-        if (upErr && !NO_TABLE.test(upErr.message || "")) {
-          console.error("user_sentences upload failed:", upErr);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+        .order("hanzi")
+        .range(from, to),
+    );
+    return (
+      rows &&
+      new Map(
+        rows.map((r) => [
+          r.hanzi,
+          {
+            hanzi: r.hanzi,
+            keys: strings(r.keys),
+            pinyin: r.pinyin ?? "",
+            savedAt: new Date(r.created_at).getTime(),
+          },
+        ]),
+      )
+    );
+  },
+  upsert: (userId, entries) =>
+    writeAll(
+      TABLE,
+      entries.map(([hanzi, s]) => ({
+        user_id: userId,
+        hanzi,
+        keys: s.keys,
+        pinyin: s.pinyin,
+        created_at: new Date(s.savedAt).toISOString(),
+      })),
+      (batch) => supabase.from(TABLE).upsert(batch, { onConflict: "user_id,hanzi" }),
+    ),
+  remove: async (userId, keys) => {
+    for (const hanzi of keys) {
+      const { error } = await supabase
+        .from(TABLE)
+        .delete()
+        .eq("user_id", userId)
+        .eq("hanzi", hanzi);
+      logCloudError(`${TABLE} delete`, error);
+      if (error) return false;
+    }
+    return true;
+  },
+  same: (a, b) => a.savedAt === b.savedAt,
+  pick: (local, remote) => (local.savedAt > remote.savedAt ? local : remote),
+};
+
+export function useSavedSentences({ userId }: { userId: string | null }) {
+  const { items: byHanzi, change } = useCloudMap(userId, CONFIG);
+  const items = useMemo(
+    () => [...byHanzi.values()].sort((a, b) => b.savedAt - a.savedAt),
+    [byHanzi],
+  );
 
   const add = useCallback(
     (s: { keys: string[]; hanzi: string; pinyin: string }) => {
       if (s.keys.length === 0 || !s.hanzi) return;
-      const now = Date.now();
-      const row: SavedSentence = {
-        keys: [...s.keys],
-        hanzi: s.hanzi,
-        pinyin: s.pinyin,
-        savedAt: now,
-      };
-      setItems((prev) => {
-        const merged = sortNewest([row, ...prev.filter((x) => x.hanzi !== s.hanzi)]);
-        persistLocal(merged);
-        return merged;
-      });
-      if (userId) {
-        void supabase
-          .from("user_sentences")
-          .upsert(
-            {
-              user_id: userId,
-              hanzi: s.hanzi,
-              keys: s.keys,
-              pinyin: s.pinyin,
-              created_at: new Date(now).toISOString(),
-            },
-            { onConflict: "user_id,hanzi" },
-          )
-          .then(({ error }) => {
-            if (error && !NO_TABLE.test(error.message || "")) {
-              console.error("user_sentences upsert failed:", error);
-            }
-          });
-      }
+      void change([[s.hanzi, { ...s, keys: [...s.keys], savedAt: Date.now() }]]);
     },
-    [userId],
+    [change],
   );
-
-  const remove = useCallback(
-    (hanzi: string) => {
-      setItems((prev) => {
-        if (!prev.some((s) => s.hanzi === hanzi)) return prev;
-        const next = prev.filter((s) => s.hanzi !== hanzi);
-        persistLocal(next);
-        return next;
-      });
-      if (userId) {
-        void supabase
-          .from("user_sentences")
-          .delete()
-          .eq("user_id", userId)
-          .eq("hanzi", hanzi)
-          .then(({ error }) => {
-            if (error && !NO_TABLE.test(error.message || "")) {
-              console.error("user_sentences delete failed:", error);
-            }
-          });
-      }
-    },
-    [userId],
-  );
+  const remove = useCallback((hanzi: string) => void change([], [hanzi]), [change]);
 
   return { items, add, remove };
 }

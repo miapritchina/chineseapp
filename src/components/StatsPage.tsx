@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { selectAll } from "../lib/cloudRows";
 import { supabase } from "../lib/supabase";
 import { tallyByDay, streakFrom, strengthBuckets } from "../lib/stats";
 import { PageHeader } from "./ui/PageHeader";
@@ -19,6 +20,7 @@ const HISTORY_DAYS = 14;
 // (signed-in only).
 export function StatsPage({ userId, totalWords, learnedCount, stabilities, onClose }: Props) {
   const [timestamps, setTimestamps] = useState<number[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!userId) {
@@ -26,36 +28,23 @@ export function StatsPage({ userId, totalWords, learnedCount, stabilities, onClo
       return;
     }
     let cancelled = false;
-    void (async () => {
-      try {
-        const since = new Date();
-        since.setDate(since.getDate() - (HISTORY_DAYS - 1));
-        since.setHours(0, 0, 0, 0);
-        // PostgREST caps every response at 1000 rows regardless of
-        // .limit() — an unordered single query returned the OLDEST
-        // 1000 of the window, so heavy weeks rendered as one giant
-        // bar on day one and "0 today" (owner-reported). Page through
-        // newest-first instead.
-        const PAGE = 1000;
-        const all: number[] = [];
-        for (let page = 0; page < 20; page++) {
-          const { data, error } = await supabase
-            .from("user_review_log")
-            .select("reviewed_at")
-            .gte("reviewed_at", since.toISOString())
-            .order("reviewed_at", { ascending: false })
-            .range(page * PAGE, page * PAGE + PAGE - 1);
-          if (cancelled || error || !data) return;
-          for (const r of data as { reviewed_at: string }[]) {
-            all.push(Date.parse(r.reviewed_at));
-          }
-          if (data.length < PAGE) break;
-        }
-        if (!cancelled) setTimestamps(all);
-      } catch {
-        /* offline / table missing — history section shows its hint */
-      }
-    })();
+    const since = new Date();
+    since.setDate(since.getDate() - (HISTORY_DAYS - 1));
+    since.setHours(0, 0, 0, 0);
+    void selectAll<{ reviewed_at: string }>("user_review_log", (from, to) =>
+      supabase
+        .from("user_review_log")
+        .select("reviewed_at")
+        .eq("user_id", userId)
+        .gte("reviewed_at", since.toISOString())
+        .order("reviewed_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ).then((rows) => {
+      if (cancelled) return;
+      if (rows) setTimestamps(rows.map((r) => Date.parse(r.reviewed_at)));
+      else setFailed(true);
+    });
     return () => {
       cancelled = true;
     };
@@ -101,7 +90,9 @@ export function StatsPage({ userId, totalWords, learnedCount, stabilities, onClo
           {!userId
             ? "Sign in to keep your review history."
             : timestamps === null
-              ? "Loading…"
+              ? failed
+                ? "Couldn’t load your history. Check your connection."
+                : "Loading…"
               : total14 === 0
                 ? "No reviews yet"
                 : `${today} today, ${total14} in all${streak > 1 ? `, ${streak} days in a row` : ""}`}

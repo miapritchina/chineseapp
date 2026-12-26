@@ -22,9 +22,11 @@ are [ADR-0024](../decisions/0024-characters-first-design.md).
 ## Constraints that shape everything
 
 - **iPhone Safari**, used in short sessions (3–7 min, multiple per day).
-- **No dev tools.** A blank screen is a blocker; diagnostic overlays
-  live directly on the page (`src/main.tsx` ErrorBoundary + the inline
-  error script in `index.html`).
+- **No dev tools.** A blank screen is a blocker; a failure has to
+  explain itself on the page. The inline script in `index.html` speaks up
+  when the app hasn't started after 8 seconds; `CrashScreen` replaces a
+  page that fails to draw. Any other error is reported to analytics and
+  leaves the page alone.
 - **Safari ITP** evicts `localStorage` after 7 days idle — the reason
   Supabase is in this stack at all. See [ADR-0001](../decisions/0001-supabase-source-of-truth.md).
 - **Touch ergonomics.** Tap targets ≥ 44 px. Tap-anywhere-to-advance
@@ -50,7 +52,7 @@ are [ADR-0024](../decisions/0024-characters-first-design.md).
 | Supabase `user_classic_progress` | Furthest-read 三字经 couplet (v101) — scroll-tracked bookmark, max(local, remote) merge | Live; `useClassicProgress` |
 | Supabase `user_daodejing_lines` | Finished lines on the 道德经 page (v170), keyed `<chapter>.<line>` (`1.2`, or `1.b` with the book imported); an unmark is a `done = false` row, newer wins | Live; `useDaodejingMarks` |
 | Supabase `user_daodejing_book` | Private copy of Hatcher's *Laozi* text (v171): word meanings, translation, footnotes. One JSONB row, written once by the hand-run "Import Laozi" workflow (`scripts/import-laozi.mjs`), read-only in the app, never in the repo | Live; `useDaodejingBook` |
-| Supabase `user_shares` | Profile share tokens (v110): one stable 12-char token per account; `get_profile_words(token)` resolves to the owner's LIVE saved set (SECURITY DEFINER), so a `?share=` link imports the profile as it is at click time. `words` column = courtesy snapshot for pre-v110 clients (`get_shared_words`) | Live; share flow in `App.tsx`, import in `useAutoImport` |
+| Supabase `user_shares` | Profile share tokens (v110): one stable 12-char token per account; `get_profile_words(token)` resolves to the owner's LIVE saved set (SECURITY DEFINER), so a `?share=` link imports the profile as it is at click time. `words` column = courtesy snapshot for pre-v110 clients (`get_shared_words`) | Live; share flow in `lib/shareWords.ts`, import in `useAutoImport` |
 | Supabase `bug_reports` | In-app bug reports: free-text `note` + auto-captured `context` JSONB (page, active word/char, version, viewport, UA, timestamp — `lib/bugReport.ts`). Client INSERT-only (anon **and** authenticated — the one anon-writable user table; SELECT owner-only). A GitHub Action (`bug-reports-to-issues.yml`) bridges each row to a **GitHub issue labeled `bug-report`** — the readable/triageable copy — stamping `github_issue`/`synced_at` for idempotency. Triage runbook: [bug-report-triage.md](bug-report-triage.md) | Live; `useBugReport` + `BugReportModal` write; sync → issues |
 
 The split is deliberate — see [ADR-0009](../decisions/0009-chars-static-words-in-db.md).
@@ -58,23 +60,26 @@ The user-data policy is [ADR-0001](../decisions/0001-supabase-source-of-truth.md
 
 ### Cloud-first + local cache pattern
 
-Every persisted user-state hook follows the same shape:
+The rules are [ADR-0025](../decisions/0025-three-way-sync.md):
 
-1. `useFoo` hook owns a `Map<key, value>` in React state.
-2. On first paint, hydrate from `localStorage` so there's no flash.
-3. `reconcile()`: read remote → DB wins on conflict; merge into state;
-   refresh the `localStorage` cache; upload any local-only entries.
-   Called on sign-in **and** on tab focus (`visibilitychange` /
-   `window.focus`), throttled ~20 s by a `lastReconcileAtRef`.
-4. Each mutation writes to React state, refreshes the cache, and
-   writes through to Supabase fire-and-forget.
-5. Network/migration errors are downgraded to warnings — the app keeps
-   working off the cache, then reconciles on the next successful pull.
+1. The device copy (`localStorage`) paints first and works offline.
+2. A sync runs on sign-in, on returning to the app and when the network
+   comes back, at most every 20 s (`useReconcileTriggers`). Supabase wins;
+   what changed here since the last sync is sent.
+3. A change shows at once, is stored on the device and written to Supabase.
+   A failed write goes out with the next sync.
+4. A missing table (a migration that hasn't run) is ignored; other errors
+   are console warnings.
 
-Files: `useSaved.ts`, `useReview.ts`, `useSentenceDraft.ts`,
-`useSavedSentences.ts` all follow this. New
-persisted state should clone it and ship a DB table from day one — see
-[ADR-0001](../decisions/0001-supabase-source-of-truth.md).
+Building blocks: `useCloudMap` for a list the user edits (`useSaved`,
+`useSavedSentences`), `lib/cloudRows.ts` for every read and bulk write
+(Supabase returns at most 1000 rows per answer), `lib/cacheOwner.ts` for
+which account the device copy belongs to: **a new `localStorage` key with
+user data goes into its `USER_DATA_KEYS`.** `useReview` has its own merge
+(`mergeCards`), and the single-row hooks (`useSentenceDraft`,
+`useClassicProgress`) and `useDaodejingMarks` follow the same rules by hand.
+A new feature ships its table from day one
+([ADR-0001](../decisions/0001-supabase-source-of-truth.md)).
 
 ### Migration discipline
 
@@ -149,7 +154,7 @@ facets beyond meaning/sound sort after meaning/sound in the due queue
 
 `clusterRecall` (v107) is the second synthetic facet: one card per
 cluster of related saved words (`buildClusters` in drillGen, computed
-in App), no FSRS row of its own. Since the exercise-system rebalance
+in `usePracticeMaterial`), no FSRS row of its own. Since the exercise-system rebalance
 the single group grade is gone: the card collects which members were
 missed (× on a revealed word) and `useReview.gradeCluster` grades
 each member individually — missed → Again, recalled → Good — touching
@@ -203,7 +208,7 @@ needed — see the PWA section.
 renames them to `meaningRecognition` in memory. `phoneticTap`,
 `componentSound` (dropped v85, scrubbed v95) and `familyTransfer`
 (dropped v107 — owner saw no value) are retired facets — legacy rows
-are ignored on load and scrubbed locally.
+are ignored on load.
 
 The combined recognition card asks for TWO grades on one reveal —
 Meaning and Sound rows, each applied to its own FSRS row; a swipe
@@ -224,8 +229,7 @@ The loop closed upward in v136 ([ADR-0016](../decisions/0016-character-word-atte
 failure attribution is multi-select and covers Reverse (cloze
 attributes its masked char automatically); characters with ≥3 lapses
 and <7d stability are **problem characters** — they join the Focus
-pool (graded on their char-kind rows) and words containing them lead
-the session queue's interleave groups; and a brand-new word whose
+pool (graded on their char-kind rows); and a brand-new word whose
 every character already has ≥7d stability seeds with one damped
 cascade credit (`knownPartsStability`) instead of due-now.
 Credit bookkeeping (rebalance stage 4): `applyCascadeCredit` stamps
@@ -292,7 +296,7 @@ the same passive-view credit as opening a word page.
 review with the saved settings → a 2-word Learn lesson. Sift was
 dropped from the chain in v123 (owner call: Sift is standalone triage
 for sifting out too-simple words, not a workout stage — it keeps its
-own launch button). App holds the remaining-stage queue; each page
+own launch button). `usePracticeSession` holds the remaining stages; each page
 takes an optional `onComplete` (wired only while a next stage exists)
 that fires when its deck drains. Backing out of a stage clears the
 queue.
@@ -343,7 +347,9 @@ steps of 5 with a final "all due" stop; default 25, persisted by
 `lib/reviewSettings.ts`) — a frozen first-N set UI-side, so the
 session genuinely ends; scheduling is untouched since every card
 grades individually. Exiting a session returns to Practice. `lapses ≥ 6` items with cluster
-entries still get side-by-side disambig ([ADR-0006](../decisions/0006-daily-cap-and-leech-interleave.md), leech half).
+entries still get side-by-side disambig: their
+look-alikes are asked right after them, once each (`contrastRows` in
+`lib/reviewQueue.ts`) ([ADR-0006](../decisions/0006-daily-cap-and-leech-interleave.md), leech half).
 
 ---
 
@@ -356,9 +362,9 @@ App.tsx
 │  ├ PracticePage   "Just start" · one drill · word decks · games
 │  └ ReadPage       links to the three readers
 ├ Pages over a tab (each its own scroll surface; the tab under them is inert)
-│  ├ ReviewPage → DrillShell → one card per facet
-│  ├ LearnPage · SiftPage · FocusPage · FlashcardsPage · the games
-│  ├ ClassicPage · DaoRoute · SentenceStudio
+│  ├ PracticeSession: ReviewPage → DrillShell → one card per facet
+│  │  LearnPage · SiftPage · FocusPage · FlashcardsPage · the games
+│  ├ ClassicRoute · DaoRoute · SentenceStudio
 │  └ MenuPage · StatsPage
 └ EntityPage stack  one page per word, character or component:
                     WordHero · MadeOf · WordConnections
@@ -374,13 +380,13 @@ Two patterns coexist:
   rewinds all of them, so the URL names only what is open.
 - **Everything else** is one hash per page in `lib/routes.ts`: `#/`,
   `#/review`, `#/read`, `#/cards`, `#/classic`, `#/dao`, `#/sentence`,
-  `#/stats`, `#/menu`. A `hashchange` listener in `App.tsx` sets `page` in
+  `#/stats`, `#/menu`. `useNavigation` listens for `hashchange` and sets `page` in
   the UI store. Back returns to where the page was opened from, or to its
   `PARENT` when it was opened straight from a link. `#/explore`, the
   address before v174, opens the Components half of Words.
 
-Sessions, lessons and games run inside `#/review`; `App.tsx` holds which
-one is open.
+Sessions, lessons and games run inside `#/review`; `usePracticeSession`
+holds which one is open and `PracticeSession` draws it.
 
 ### "Made of"
 
@@ -397,12 +403,13 @@ draw the lines.
 never email — [ADR-0019](../decisions/0019-measure-usage-before-reorganizing.md),
 [ADR-0020](../decisions/0020-posthog-full-free-feature-set.md)). Since
 one hash (`#/review`) hosts many modes and games, `activeSurface`
-derives the real surface (`review`, `learn`, `game:chain`, …) from App
-state; App registers it as the `surface` super property and emits
+derives the real surface (`review`, `learn`, `game:chain`, …) from the
+page and the open session; `useUsageTracking` registers it as the `surface` super property and emits
 `surface_view`/`surface_leave`. Named events: `app_open`, `card_done`,
 `search`, `entity_open`, `word_status` (from `useSaved.setStatus`).
 Autocapture, hash `$pageview`s, heatmaps, rage/dead clicks, exceptions,
-web vitals, replay and surveys come from the SDK config. Nothing is
+web vitals, replay and surveys come from the SDK config. Signing out stops
+it all (`stopAnalytics`), and replay masks email fields. Nothing is
 read back — analytics never drives app state.
 
 ### Drill component contract
@@ -410,9 +417,9 @@ read back — analytics never drives app state.
 See [ADR-0007](../decisions/0007-tap-anywhere-to-advance.md) for the
 authoritative contract. Summary:
 
-- Mounted with `key={rid(current)}` so React unmounts cleanly between
+- Mounted with `key={idOf(current)}` so React unmounts cleanly between
   queue items.
-- Owns its own pick state; receives `onGrade(rating)` from the parent.
+- Owns its own pick state; reports a 0–1 score or a rating to the parent.
 - Skip lives in the page header (`PageHeader onSkip`, v105 — moved out
   of the thumb zone), not inside the card.
 - No timers. Tap-anywhere-to-advance after answering.
@@ -423,19 +430,16 @@ authoritative contract. Summary:
 
 ### Adding a new drill type
 
-1. Define a new facet string in `Facet` (`src/hooks/useReview.ts`).
-2. Add a seed rule to `expectedCards` (the `useMemo` returning the set
-   of `(kind, key, facet)` tuples that should have cards).
-3. Add the facet to the auto-facet drop list so removed items clean up.
-4. Write a `<FooCard>` component in `src/components/`. Follow the
-   drill contract.
-5. Add a routing branch in `ReviewPage.tsx` keyed on
-   `current.facet === "foo"`.
-6. Add it to `DRILL_FACETS` in `lib/reviewSettings.ts` and to `DRILLS` in
+1. Add the facet to `Facet` in `lib/types.ts`.
+2. If it has its own schedule, add it to `facetsOf` in `lib/reviewCards.ts`
+   (which words get such a card) and test it in `reviewCards.test.ts`. If it
+   doesn't, add its rows to `sessionRows` in `lib/reviewQueue.ts`.
+3. Write a `<FooCard>` in `src/components/` that follows the drill contract.
+4. Add its case to `drill()` in `ReviewPage.tsx` and its help to
+   `lib/drillHelp.ts`.
+5. Add it to `DRILL_FACETS` in `lib/reviewSettings.ts` and to `DRILLS` in
    `PracticePage.tsx`.
-7. Add the seeding rule to `scripts/test-review-seeding.mjs`'s
-   re-implementation of `expectedCards`. Cover positive + negative
-   cases.
+6. A retired drill goes into `RETIRED_FACETS` in `lib/reviewCards.ts`.
 
 ### Adding a new persisted user-state field
 
@@ -446,20 +450,15 @@ authoritative contract. Summary:
    `/column .*foo.*/i`).
 3. Sync writes are fire-and-forget; treat "column not found" errors
    as benign.
-4. Re-run the Setup Supabase workflow with the PAT after deploy so the
-   migration applies.
-5. **Don't auto-merge** PRs that include a migration. Add a "re-run
-   Setup Supabase" note to the PR body.
+4. The Setup Supabase workflow applies the migration when it reaches
+   `claude/main`. Check that the run succeeded.
 
 ### Adding a new test
 
-Tests are headless ES modules under `scripts/`. To avoid pulling in a
-TypeScript transpiler, when a function lives in `.ts` the test
-re-implements the body and keeps it in sync. Production code that's
-test-coupled gets a comment naming the test file.
-
-For functions that are plain JS today (`componentSearch.mjs`,
-`confusionClusters.mjs`), import directly.
+App code is tested with vitest next to the file (`foo.test.ts`), importing
+the real module. Hooks that sync run against `src/test/fakeCloud.ts`, an
+in-memory Supabase with the 1000-row limit. The scripts under `scripts/`
+test the data builders and the plain `.mjs` libraries.
 
 ---
 
@@ -481,13 +480,14 @@ The app installs and runs offline from one service worker
   parts by how common the characters are, and the browser fetches the parts
   a page needs);
   `cdn.jsdelivr.net`
-  (CacheFirst 30 days — hanzi-writer + per-char stroke data);
+  (CacheFirst 30 days — per-character stroke data for hanzi-writer, which
+  is bundled);
   `dict.youdao.com` (CacheFirst 180 days — per-word TTS MP3s, v106:
   primary review audio, device Web Speech is the offline fallback —
   see `src/lib/speech.ts`). A cold MP3 costs a round-trip to a
   China-hosted host — audible as a lag before an auto-played word — so
   `prefetchSpeech()` warms this cache ahead of the surfaces that
-  auto-play (v153: the first Flashcards cards from `App`, then a
+  auto-play (v153: the first Flashcards cards from `usePracticeMaterial`, then a
   rolling lookahead as the deck advances) and `index.html`
   preconnects to the host. The endpoint sends no CORS headers, so the
   responses are opaque: they can be cached and played, never read.
@@ -506,16 +506,21 @@ The app installs and runs offline from one service worker
 
 ## Performance notes
 
-- `dueCards` is a `useMemo` over the `cards` Map plus today's
-  introduced set. Hot path; the daily cap is implemented here.
-- The recognition-pair dedup pre-computes a Set of meaning keys once,
-  then walks the queue linearly. O(n) — was O(n²) before v76.
+- Context values keep their identity until something in them changes
+  (`useSaved`, `useDictionary`, `useChars`, `useAuth` return memoized
+  objects), and `SavedShelf` is `memo`ized: typing in the search field
+  redraws the field, not the grid.
+- The search query lives in the UI store and only `WordsPage` reads it
+  (`useWordSearch`).
+- A word page opens at once; its dictionary row fills in when it arrives.
+  Rows of saved words are also kept on the device (`lib/wordStore.ts`,
+  refreshed weekly), so they show without a network.
+- Practice material is computed once per change of the cards or the saved
+  list (`usePracticeMaterial`).
+- hanzi-writer and posthog-js load on demand; the text of 三字经, 道德经 and
+  the sentence bank loads with their pages.
 - The component index (component → characters built with it) is built once
   per `chars` object and shared (`componentIndexOf`).
-- The SavedShelf sort pre-computes `pinyin/strokes/hsk/rank` keys once
-  per (savedList, strokeCounts) change, then sorts with O(1) Map
-  lookups. v76 — pre-v76 sortList recomputed keys per comparison,
-  O(n log n × m).
 
 ---
 
@@ -535,12 +540,6 @@ The app installs and runs offline from one service worker
 
 ## Open work / explicitly deferred
 
-- **Cross-device deletion propagation** — the cloud-first rework is
-  done (all five user-data hooks reconcile on sign-in + focus). The
-  one remaining hole: deletions on another device don't propagate to a
-  device that still has the item cached. Needs a tombstone column or a
-  wholesale "replace local with remote on re-sync" pass. Low priority
-  for a single-user app.
 - **FSRS optimizer** — train custom params from the review log. Wait
   until ~1000 reviews. Use `@open-spaced-repetition/binding`.
 - **Reading-tap incidental review** — tap a char in a reading view to

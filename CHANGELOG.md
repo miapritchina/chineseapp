@@ -11,6 +11,48 @@ Categories: **Added** · **Changed** · **Fixed** · **Deprecated** · **Removed
 
 ## [Unreleased]
 
+## [v175] — 2026-12-26
+
+Review of the whole app for safety, stability, speed and code quality (owner
+request). No screen looks different.
+
+### Fixed
+- **Progress and saved words sync reliably
+  ([ADR-0025](docs/decisions/0025-three-way-sync.md)).** "Learned" marks
+  reach your account. Accounts with more than about 250 words sync
+  completely. A new device no longer risks overwriting your progress.
+  Answers given offline are sent later. A word removed on one device stays
+  removed on the others. (BUG-26 to BUG-30)
+- After "Easily confused", each look-alike is asked once, right after the
+  character you missed, and the session ends. (BUG-31)
+- An error in the background no longer covers the app, and a page that
+  fails offers "Start again". (BUG-32) A cut-off word link no longer stops
+  the app from starting. (BUG-33)
+- The "Dictionary error" banner goes away once the dictionary answers.
+- Stats says when your history couldn't be loaded instead of showing zero.
+
+### Changed
+- **Faster:** typing in search no longer redraws your whole word list, a
+  word page opens without waiting for the network, and nothing from another
+  site blocks the start.
+- Saved words show their pinyin and meaning offline.
+- 三字经 loads when you open it, so it works offline after the first visit.
+- Practice code is split into small tested parts: `App.tsx` went from 999
+  lines to 260, `ReviewPage.tsx` from 813 to 369.
+
+### Removed
+- Unused code, the d3 library and an outdated browser script.
+
+### Security
+- Bug reports have a size limit and can't mark themselves as handled. Their
+  text is quoted safely in the public GitHub issue, without your account id.
+- A failed Setup Supabase run no longer prints API keys to its log, and
+  workflows hold only the rights they need.
+- Analytics stops when you sign out, and session replay hides the email
+  field.
+- Shared links and imports accept only Chinese words.
+- Updated libraries: no known vulnerabilities in what ships to the phone.
+
 ## [v174] — 2026-12-25
 
 ### Changed

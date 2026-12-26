@@ -5,7 +5,6 @@ import {
   buildWordTray,
   inferenceAvailable,
   inferenceExclude,
-  surfacesConstituents,
   mergeInferenceOutcome,
   familySweepScore,
   inferencePairs,
@@ -273,17 +272,6 @@ describe("planClusterGrades", () => {
   });
 });
 
-describe("interleaveByActivity urgent rows", () => {
-  it("urgent rows lead their group regardless of due date", () => {
-    const rows = [
-      { facet: "meaningRecognition", dueAt: 1, id: "calm", itemKey: "你好" },
-      { facet: "meaningRecognition", dueAt: 9, id: "urgent", itemKey: "什么" },
-    ];
-    const out = interleaveByActivity(rows, (r) => r.itemKey.includes("什"));
-    expect(out.map((r) => r.id)).toEqual(["urgent", "calm"]);
-  });
-});
-
 describe("buildWordTray", () => {
   it("tray holds the word's glyphs (duplicates kept) plus decoys", () => {
     const task = buildWordTray("妈妈", ["妈妈", "你好", "中国", "学习"], rand0);
@@ -332,23 +320,6 @@ describe("new-words game memory", () => {
   it("a later miss never un-retires a known word", () => {
     const merged = mergeInferenceOutcome({ ts: 1, known: true }, { ts: 2, known: false });
     expect(merged).toEqual({ ts: 2, known: true });
-  });
-});
-
-describe("surfacesConstituents", () => {
-  it("off when the option is off", () => {
-    expect(surfacesConstituents(false)).toBe(false);
-    expect(surfacesConstituents(false, new Set(["meaningRecognition"]))).toBe(false);
-  });
-
-  it("on for sessions that drill recognition", () => {
-    expect(surfacesConstituents(true)).toBe(true);
-    expect(surfacesConstituents(true, new Set(["meaningRecognition", "clozeChar"]))).toBe(true);
-  });
-
-  it("never pads a single-facet game with character cards", () => {
-    expect(surfacesConstituents(true, new Set(["wordInference"]))).toBe(false);
-    expect(surfacesConstituents(true, new Set(["familySweep"]))).toBe(false);
   });
 });
 

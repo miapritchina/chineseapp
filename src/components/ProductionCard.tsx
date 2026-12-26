@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Char } from "../lib/types";
 import { autoSpeak, stopSpeech } from "../lib/speech";
 import { productionScore } from "../lib/drillGen";
+import { strokeCount } from "../lib/strokes";
 import { useResolvedDefs } from "../hooks/useResolvedDefs";
 import { Gloss } from "./ui/Gloss";
 import { HanziGlyph } from "./ui/HanziGlyph";
@@ -27,11 +28,9 @@ export function ProductionCard({ char, charData, onScore, onOpenEntity }: Props)
   const [done, setDone] = useState<{ mistakes: number } | null>(null);
   const [mistakes, setMistakes] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  // Total stroke count for the proportional score. HanziWriter has the
-  // char data cached by the time the quiz mounts (ReviewPage prefetches
-  // it); null until loaded — productionScore falls back to the old
-  // distinct-mistake thresholds if it never arrives.
-  const [strokeCount, setStrokeCount] = useState<number | null>(null);
+  // For a score in proportion to the character's length; without it
+  // productionScore goes by the number of mistakes.
+  const [strokes, setStrokes] = useState<number | null>(null);
   // Distinct WRONG STROKES, not raw miss events (v107): the recognizer
   // often rejects a correct second attempt at the same stroke, and the
   // owner shouldn't pay twice for one mistake.
@@ -39,15 +38,9 @@ export function ProductionCard({ char, charData, onScore, onOpenEntity }: Props)
 
   useEffect(() => {
     let cancelled = false;
-    try {
-      void Promise.resolve(window.HanziWriter?.loadCharacterData?.(char))
-        .then((data) => {
-          if (!cancelled && data?.strokes?.length) setStrokeCount(data.strokes.length);
-        })
-        .catch(() => {});
-    } catch {
-      /* no HanziWriter global — score falls back */
-    }
+    void strokeCount(char).then((n) => {
+      if (!cancelled) setStrokes(n);
+    });
     return () => {
       cancelled = true;
     };
@@ -65,7 +58,7 @@ export function ProductionCard({ char, charData, onScore, onOpenEntity }: Props)
 
   const advance = () => {
     if (!done) return;
-    onScore(productionScore(strokeCount, done.mistakes));
+    onScore(productionScore(strokes, done.mistakes));
   };
 
   return (

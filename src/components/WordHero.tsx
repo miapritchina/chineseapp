@@ -32,11 +32,21 @@ export function Meanings({ defs }: { defs: string[] }) {
 // Pinyin, the characters, the word type and every meaning. A single
 // character draws its strokes when tapped.
 export function WordHero({ itemKey }: { itemKey: string }) {
-  const { findWord } = useDictCtx();
+  const { findWord, ensureCached } = useDictCtx();
   const { chars } = useCharsCtx();
   const [drawing, setDrawing] = useState(false);
   const glyphRef = useRef<HanziGlyphHandle>(null);
   useEffect(() => setDrawing(false), [itemKey]);
+
+  // The page opens before the dictionary answers.
+  const [looked, setLooked] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void ensureCached([itemKey]).then(() => !cancelled && setLooked(itemKey));
+    return () => {
+      cancelled = true;
+    };
+  }, [itemKey, ensureCached]);
 
   const row = findWord(itemKey);
   const data = chars[itemKey];
@@ -80,7 +90,7 @@ export function WordHero({ itemKey }: { itemKey: string }) {
         )}
       </div>
       {type && <span className="word-type">{type}</span>}
-      <Meanings defs={defs} />
+      {(defs.length > 0 || looked === itemKey) && <Meanings defs={defs} />}
     </div>
   );
 }

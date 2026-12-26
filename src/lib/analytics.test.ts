@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { sessionSurface } from "../hooks/usePracticeSession";
 import { activeSurface, isOpaqueErrorEvent, type SurfaceInput } from "./analytics";
 
 const base: SurfaceInput = {
   page: "words",
   half: "words",
-  gameOpen: null,
-  reviewGame: null,
-  reviewLaunched: false,
-  learn: false,
-  sift: false,
-  focus: false,
+  session: null,
 };
 
 describe("activeSurface", () => {
@@ -26,20 +22,18 @@ describe("activeSurface", () => {
     expect(activeSurface({ ...base, page: "stats" })).toBe("stats");
   });
 
-  it("splits Practice into launch screen, modes and games", () => {
-    const r: SurfaceInput = { ...base, page: "practice" };
-    expect(activeSurface(r)).toBe("review_launch");
-    expect(activeSurface({ ...r, reviewLaunched: true })).toBe("review");
-    expect(activeSurface({ ...r, learn: true })).toBe("learn");
-    expect(activeSurface({ ...r, sift: true })).toBe("sift");
-    expect(activeSurface({ ...r, focus: true })).toBe("focus");
-    expect(activeSurface({ ...r, gameOpen: "chain" })).toBe("game:chain");
+  it("splits Practice into its own screen and what runs over it", () => {
+    const practice: SurfaceInput = { ...base, page: "practice" };
+    expect(activeSurface(practice)).toBe("review_launch");
+    expect(activeSurface({ ...practice, session: "sift" })).toBe("sift");
+    expect(activeSurface({ ...base, session: "sift" })).toBe("home");
   });
 
-  it("a game run inside a review session counts as the game", () => {
-    expect(
-      activeSurface({ ...base, page: "practice", reviewLaunched: true, reviewGame: "newWords" }),
-    ).toBe("game:newWords");
+  it("a game on the review screen counts as the game", () => {
+    const settings = {} as never;
+    expect(sessionSurface({ kind: "review", settings })).toBe("review");
+    expect(sessionSurface({ kind: "sweep", settings, components: [] })).toBe("game:sweep");
+    expect(sessionSurface({ kind: "game", game: "chain" })).toBe("game:chain");
   });
 });
 

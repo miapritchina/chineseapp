@@ -35,8 +35,6 @@ function wrap(ui: ReactNode) {
         saved: new Set(),
         savedList: [],
         learned: new Set(),
-        wrote: new Set(),
-        review: new Set(),
         getStatus: () => null,
         setStatus: vi.fn(),
       }}

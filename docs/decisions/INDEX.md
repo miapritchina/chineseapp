@@ -34,6 +34,7 @@ number never changes, even if the ADR is superseded.
 | 0022 | [Dao page: received text, own glosses, no copyrighted translation](0022-dao-text-and-translations.md) | Superseded by 0023 |
 | 0023 | [Dao page: only Hatcher's wording, imported once into the owner's account](0023-dao-book-private-import.md) | Accepted |
 | 0024 | [Characters first: one quiet design for every screen](0024-characters-first-design.md) | Accepted |
+| 0025 | [Sync with three copies, and never write before reading](0025-three-way-sync.md) | Accepted |
 
 ## Writing a new ADR
 

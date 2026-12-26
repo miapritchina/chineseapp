@@ -13,7 +13,7 @@ they are built from), Practice (SRS review drills and games) and Read
 - React + TypeScript + Vite for the main UI
 - Supabase (Postgres + RLS) for dictionary + user-private state
 - `ts-fsrs` for spaced-repetition scheduling
-- `hanzi-writer` (CDN) for stroke animation + production drills
+- `hanzi-writer` for stroke animation + production drills
 
 ## Quick start
 
