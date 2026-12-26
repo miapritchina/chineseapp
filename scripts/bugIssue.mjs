@@ -7,14 +7,34 @@
 export const BUG_LABEL = "bug-report";
 
 function oneLine(s) {
-  return String(s ?? "").replace(/\s+/g, " ").trim();
+  return String(s ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Anyone can send a report and the issue is public: a zero-width space
+// after @ keeps a report from pinging people, and markup shows as text.
+const ZERO_WIDTH = "\u200b";
+function plain(s) {
+  return String(s ?? "")
+    .replace(/</g, "&lt;")
+    .replace(/@/g, `@${ZERO_WIDTH}`);
+}
+
+function quote(s) {
+  return plain(s)
+    .trim()
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
 }
 
 export function issueTitle(report) {
   const ctx = report.context || {};
-  const note = oneLine(report.note) || "(no description)";
+  const unping = (s) => oneLine(s).replace(/@/g, `@${ZERO_WIDTH}`);
+  const note = unping(report.note) || "(no description)";
   const short = note.length > 72 ? note.slice(0, 71) + "…" : note;
-  const page = ctx.page ? oneLine(ctx.page) : "";
+  const page = ctx.page ? unping(ctx.page) : "";
   return page ? `[bug] ${short} · ${page}` : `[bug] ${short}`;
 }
 
@@ -31,13 +51,13 @@ export function issueBody(report) {
     ["Installed PWA", boolLabel(ctx.standalone)],
     ["Online", boolLabel(ctx.online)],
     ["Reported at", ctx.timestamp],
-    ["Reporter", report.user_id || "anonymous"],
+    ["Reporter", report.user_id ? "signed in" : "anonymous"],
   ].filter(([, v]) => v !== undefined && v !== null && v !== "");
 
   const table = rows
-    .map(([k, v]) => `| ${k} | ${String(v).replace(/\|/g, "\\|")} |`)
+    .map(([k, v]) => `| ${k} | ${plain(oneLine(v)).replace(/\|/g, "\\|")} |`)
     .join("\n");
-  const note = oneLine(report.note) ? String(report.note).trim() : "_(no description provided)_";
+  const note = oneLine(report.note) ? quote(report.note) : "_(no description provided)_";
 
   return [
     "**Reported from the app's 🐞 button.**",

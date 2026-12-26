@@ -39,6 +39,7 @@ export function BugReportModal({ context, userId, onClose }: Props) {
               autoFocus
               required
               rows={4}
+              maxLength={4000}
               aria-label="What went wrong?"
               placeholder="The pinyin overlaps this character"
               value={note}

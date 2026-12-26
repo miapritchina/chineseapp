@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Word } from "../lib/types";
+import { selectAll } from "../lib/cloudRows";
 import { supabase } from "../lib/supabase";
 import {
   inferenceAvailable,
@@ -112,18 +113,20 @@ export function useWordInference({ userId, savedList, ensureCached, findWord }: 
     if (!userId) return;
     void (async () => {
       const since = new Date(Date.now() - COOLDOWN_MS).toISOString();
-      const base = () =>
-        supabase
-          .from("user_review_log")
-          .select("item_key, reviewed_at, rating")
-          .eq("user_id", userId)
-          .eq("facet", "wordInference");
-      const [known, recent] = await Promise.all([
-        base().eq("rating", "Good"),
-        base().gte("reviewed_at", since),
-      ]);
-      if (known.error || recent.error) return; // missing table → degrade silently
-      const rows = [...(known.data ?? []), ...(recent.data ?? [])];
+      const rows = await selectAll<{ item_key: string; reviewed_at: string; rating: string }>(
+        "user_review_log",
+        (from, to) =>
+          supabase
+            .from("user_review_log")
+            .select("item_key, reviewed_at, rating")
+            .eq("user_id", userId)
+            .eq("facet", "wordInference")
+            .or(`rating.eq.Good,reviewed_at.gte.${since}`)
+            .order("reviewed_at")
+            .order("item_key")
+            .range(from, to),
+      );
+      if (!rows) return;
       const merge = (prev: Seen): Seen | null => {
         let changed = false;
         const next = new Map(prev);

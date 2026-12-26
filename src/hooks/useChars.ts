@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import type { Char, DataChars } from "../lib/types";
 
 export function useChars(): { chars: Record<string, Char>; ready: boolean } {
@@ -26,5 +26,6 @@ export function useChars(): { chars: Record<string, Char>; ready: boolean } {
     };
   }, []);
 
-  return { chars, ready };
+  // One object per change: it is a context value.
+  return useMemo(() => ({ chars, ready }), [chars, ready]);
 }

@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import type { Session, User } from "@supabase/supabase-js";
+import { stopAnalytics } from "../lib/analytics";
+import { claimCache } from "../lib/cacheOwner";
 import { supabase } from "../lib/supabase";
 
 export function useAuth() {
@@ -8,15 +10,21 @@ export function useAuth() {
 
   useEffect(() => {
     let cancelled = false;
-    supabase.auth.getSession().then(({ data }) => {
+    const accept = (next: Session | null) => {
       if (cancelled) return;
-      setSession(data.session);
-      setLoading(false);
-    });
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+      if (next && claimCache(next.user.id)) {
+        window.location.reload();
+        return;
+      }
+      if (!next) stopAnalytics();
       setSession(next);
-    });
+      setLoading(false);
+    };
+    supabase.auth.getSession().then(
+      ({ data }) => accept(data.session),
+      () => accept(null),
+    );
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => accept(next));
 
     return () => {
       cancelled = true;
@@ -53,5 +61,9 @@ export function useAuth() {
 
   const user: User | null = session?.user ?? null;
 
-  return { session, user, loading, signInWithEmail, verifyEmailCode, signOut };
+  // One object per change: it is a context value.
+  return useMemo(
+    () => ({ user, loading, signInWithEmail, verifyEmailCode, signOut }),
+    [user, loading, signInWithEmail, verifyEmailCode, signOut],
+  );
 }

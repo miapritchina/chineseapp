@@ -38,6 +38,9 @@ on:
         type: boolean
         default: true
 
+permissions:
+  contents: read
+
 env:
   PROJECT_REF: oigbbgtzzqiceetasayy
   MGMT_API: https://api.supabase.com/v1
@@ -121,10 +124,10 @@ jobs:
           KEYS=$(curl -fsSL \
             -H "Authorization: Bearer $SUPABASE_PAT" \
             "$MGMT_API/projects/$PROJECT_REF/api-keys")
+          # The log of a public repository is public: name the keys, never print them.
           SR_KEY=$(echo "$KEYS" | jq -r '.[] | select(.name=="service_role") | .api_key')
           if [ -z "$SR_KEY" ] || [ "$SR_KEY" = "null" ]; then
             echo "::error::Could not extract service_role key from Management API response."
-            echo "$KEYS"
             exit 1
           fi
           echo "::add-mask::$SR_KEY"

@@ -205,28 +205,9 @@ export function buildClusters(
 // last.
 const SYNTHETIC_FACETS = new Set(["wordInference", "clusterRecall", "familySweep"]);
 
-// "Include word characters" adds never-seen characters of saved words
-// as recognition cards. They belong only to sessions that drill
-// recognition — in a single-facet game (New words, Family sweep) they
-// padded the deck with stray character cards (BUG-21).
-export function surfacesConstituents(
-  includeSubchars: boolean,
-  enabledFacets?: Set<string>,
-): boolean {
-  return includeSubchars && (!enabledFacets || enabledFacets.has("meaningRecognition"));
-}
-
-export function interleaveByActivity<T extends { facet: string; dueAt: number }>(
-  rows: T[],
-  // Urgent rows (v136: words containing a problem character) lead
-  // their group regardless of due date — attention goes to the words
-  // most likely to fail first.
-  isUrgent?: (row: T) => boolean,
-): T[] {
+export function interleaveByActivity<T extends { facet: string; dueAt: number }>(rows: T[]): T[] {
   const keyOf = (f: string) =>
-    f === "meaningRecognition" || f === "soundRecognition" || f === "recognition"
-      ? "recognition"
-      : f;
+    f === "meaningRecognition" || f === "soundRecognition" ? "recognition" : f;
   const groups = new Map<string, T[]>();
   for (const r of rows) {
     const k = keyOf(r.facet);
@@ -234,8 +215,7 @@ export function interleaveByActivity<T extends { facet: string; dueAt: number }>
     if (g) g.push(r);
     else groups.set(k, [r]);
   }
-  const u = (r: T) => (isUrgent?.(r) ? 1 : 0);
-  for (const g of groups.values()) g.sort((a, b) => u(b) - u(a) || a.dueAt - b.dueAt);
+  for (const g of groups.values()) g.sort((a, b) => a.dueAt - b.dueAt);
   const urgency = (k: string) => (SYNTHETIC_FACETS.has(k) ? Infinity : groups.get(k)![0].dueAt);
   const order = [...groups.keys()].sort((a, b) => urgency(a) - urgency(b));
   const out: T[] = [];

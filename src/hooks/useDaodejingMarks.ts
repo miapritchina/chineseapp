@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { logCloudError, selectAll, writeAll } from "../lib/cloudRows";
 import { supabase } from "../lib/supabase";
 import type { DaoMark } from "../lib/daodejing";
 import { loadObjectMap, persistObjectMap } from "../lib/localCache";
@@ -27,16 +28,19 @@ export function useDaodejingMarks(userId: string | null) {
 
   const reconcile = useCallback(async () => {
     if (!userId) return;
-    const { data, error } = await supabase
-      .from(TABLE)
-      .select("line_id, done, updated_at")
-      .eq("user_id", userId);
-    if (error) {
-      console.warn(`${TABLE} load failed:`, error);
-      return;
-    }
+    const rows = await selectAll<{ line_id: string; done: boolean; updated_at: string }>(
+      TABLE,
+      (from, to) =>
+        supabase
+          .from(TABLE)
+          .select("line_id, done, updated_at")
+          .eq("user_id", userId)
+          .order("line_id")
+          .range(from, to),
+    );
+    if (!rows) return;
     const remote = new Map<string, DaoMark>();
-    for (const r of data as Array<{ line_id: string; done: boolean; updated_at: string }>) {
+    for (const r of rows) {
       remote.set(r.line_id, { done: r.done, updatedAt: new Date(r.updated_at).getTime() });
     }
     const newerLocally = [...loadObjectMap(KEY, isMark)].filter(
@@ -50,13 +54,11 @@ export function useDaodejingMarks(userId: string | null) {
       persistObjectMap(KEY, merged);
       return merged;
     });
-    if (newerLocally.length > 0) {
-      const { error: upErr } = await supabase.from(TABLE).upsert(
-        newerLocally.map(([id, m]) => toRow(userId, id, m)),
-        { onConflict: "user_id,line_id" },
-      );
-      if (upErr) console.warn(`${TABLE} upload failed:`, upErr);
-    }
+    await writeAll(
+      TABLE,
+      newerLocally.map(([id, m]) => toRow(userId, id, m)),
+      (batch) => supabase.from(TABLE).upsert(batch, { onConflict: "user_id,line_id" }),
+    );
   }, [userId]);
 
   useReconcileTriggers(userId, reconcile);
@@ -73,9 +75,7 @@ export function useDaodejingMarks(userId: string | null) {
       void supabase
         .from(TABLE)
         .upsert(toRow(userId, id, mark), { onConflict: "user_id,line_id" })
-        .then(({ error }) => {
-          if (error) console.warn(`${TABLE} upsert failed:`, error);
-        });
+        .then(({ error }) => logCloudError(`${TABLE} write`, error));
     },
     [userId],
   );

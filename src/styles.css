@@ -1391,6 +1391,14 @@ html:has(.page) {
   color: var(--mut);
   overflow-wrap: anywhere;
 }
+.crash {
+  padding-top: calc(72px + env(safe-area-inset-top));
+}
+.crash-detail {
+  font-size: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .help {
   position: relative;
 }

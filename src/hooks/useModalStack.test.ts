@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { useModalStack } from "./useModalStack";
+import { parseHash, useModalStack } from "./useModalStack";
 
 beforeEach(() => history.pushState(null, "", "/#/dao"));
 
@@ -25,5 +25,14 @@ describe("useModalStack", () => {
     await waitFor(() => expect(location.hash).toBe("#/dao"));
     await new Promise((r) => setTimeout(r, 50));
     expect(location.hash).toBe("#/dao");
+  });
+});
+
+describe("parseHash", () => {
+  it("reads word links; a cut-off link opens nothing instead of failing", () => {
+    history.replaceState(null, "", "/#/w/%E5%A5%BD");
+    expect(parseHash()).toEqual({ kind: "word", key: "好" });
+    history.replaceState(null, "", "/#/w/%E5%A");
+    expect(parseHash()).toBeNull();
   });
 });

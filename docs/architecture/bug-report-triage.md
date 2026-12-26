@@ -39,13 +39,17 @@ hops:
   `0017_bug_reports_github_issue.sql`. RLS makes `SELECT` owner-only, so the
   app's anon key can only INSERT — you can't read this table from a normal
   session (see "Reading Supabase directly" below).
+  The rule on INSERT also limits the size (migration `0021`) and refuses a row
+  that claims to have an issue already.
 - **The Action** ([`.github/workflows/bug-reports-to-issues.yml`](../../.github/workflows/bug-reports-to-issues.yml)
   → [`scripts/sync-bug-reports.mjs`](../../scripts/sync-bug-reports.mjs)) is the
   bridge. It reads/marks rows via the Supabase **Management API** using the
   same `supabaseapi` PAT that Setup Supabase uses (a `github-pages` environment
   secret), and files issues with the workflow's built-in `GITHUB_TOKEN`. It's
   idempotent: only rows with `github_issue IS NULL` become issues, and each row
-  is stamped `github_issue` + `synced_at`, so nothing is filed twice.
+  is stamped `github_issue` + `synced_at`, so nothing is filed twice. Issues are
+  public, so the note goes in as plain text (no pings, no markup) and the
+  reporter's account id stays in Supabase.
 - **GitHub issues** are the readable, triageable copy — the thing you work
   with.
 

@@ -26,11 +26,10 @@ export interface UIState {
 
   // Search
   query: string;
+  // The query once typing pauses (useWordSearch).
   debouncedQuery: string;
-  searching: boolean;
   setQuery: (q: string) => void;
   setDebouncedQuery: (q: string) => void;
-  setSearching: (b: boolean) => void;
 
   showSignIn: boolean;
   setShowSignIn: (b: boolean) => void;
@@ -51,10 +50,8 @@ export const useUIStore = create<UIState>((set) => ({
 
   query: "",
   debouncedQuery: "",
-  searching: false,
   setQuery: (q) => set({ query: q }),
   setDebouncedQuery: (q) => set({ debouncedQuery: q }),
-  setSearching: (b) => set({ searching: b }),
 
   showSignIn: false,
   setShowSignIn: (b) => set({ showSignIn: b }),

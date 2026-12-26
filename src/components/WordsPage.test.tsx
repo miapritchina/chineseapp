@@ -2,17 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { PHONETIC_COMPONENTS, WORDS, providerProps } from "../../.storybook/fixtures";
 import { AppStateProvider } from "../state/contexts";
+import type { Word } from "../lib/types";
 import { useUIStore } from "../state/uiStore";
 import { WordsPage } from "./WordsPage";
 
-function renderPage(results = Object.values(WORDS)) {
+function renderPage(results: Word[] = []) {
   const onOpenWord = vi.fn();
   const onOpenChar = vi.fn();
   render(
-    <AppStateProvider {...providerProps}>
+    <AppStateProvider
+      {...providerProps}
+      dict={{ ...providerProps.dict, search: () => Promise.resolve(results) }}
+    >
       <WordsPage
         components={PHONETIC_COMPONENTS}
-        results={results}
         weakness={new Map()}
         onOpenWord={onOpenWord}
         onOpenChar={onOpenChar}
@@ -24,7 +27,7 @@ function renderPage(results = Object.values(WORDS)) {
 
 beforeEach(() => {
   localStorage.clear();
-  useUIStore.setState({ query: "", debouncedQuery: "", searching: false, half: "words" });
+  useUIStore.setState({ query: "", debouncedQuery: "", half: "words" });
 });
 
 describe("WordsPage", () => {
@@ -33,10 +36,11 @@ describe("WordsPage", () => {
     expect(screen.getByRole("button", { name: /你好/ }).textContent).toContain("nǐ hǎo");
   });
 
-  it("a search replaces them, and Enter opens the first result", () => {
+  it("a search replaces them, and Enter opens the first result", async () => {
     useUIStore.setState({ query: "xue", debouncedQuery: "xue" });
     const { onOpenWord } = renderPage([WORDS["学习"]]);
     expect(screen.queryByRole("button", { name: /你好/ })).toBeNull();
+    await screen.findByRole("button", { name: /学习/ });
     fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Enter" });
     expect(onOpenWord).toHaveBeenCalledWith("学习");
   });

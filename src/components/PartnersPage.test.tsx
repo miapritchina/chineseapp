@@ -42,8 +42,6 @@ function renderPage(words: string[], onOpenEntity = vi.fn()) {
         saved: new Set(words),
         savedList: words.map((w) => ({ word: w, savedAt: 0 })),
         learned: new Set(),
-        wrote: new Set(),
-        review: new Set(),
         getStatus: () => null,
         setStatus: vi.fn(),
       }}

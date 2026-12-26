@@ -1,24 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  loadObjectMap,
-  loadTimestampMap,
-  loadVersionedMap,
-  persistObjectMap,
-  persistTimestampMap,
-  persistVersionedMap,
-} from "./localCache";
+import { loadObjectMap, loadTimestampMap, persistObjectMap } from "./localCache";
 
 afterEach(() => {
   localStorage.clear();
 });
 
-describe("loadTimestampMap / persistTimestampMap", () => {
-  it("round-trips a typical map", () => {
+describe("loadTimestampMap", () => {
+  it("reads the versioned list", () => {
     const m = new Map([
       ["你好", 1700000000000],
       ["再见", 1700000001000],
     ]);
-    persistTimestampMap("k", m);
+    localStorage.setItem("k", JSON.stringify({ version: 2, items: [...m] }));
     const back = loadTimestampMap("k");
     expect(back).toEqual(m);
   });
@@ -82,23 +75,5 @@ describe("loadObjectMap / persistObjectMap", () => {
     localStorage.setItem("kk", JSON.stringify({ good: { text: "ok", updatedAt: 1 }, bad: 42 }));
     const back = loadObjectMap<Entry>("kk", isEntry);
     expect([...back.keys()]).toEqual(["good"]);
-  });
-});
-
-describe("loadVersionedMap / persistVersionedMap", () => {
-  const isString = (v: unknown): v is string => typeof v === "string";
-
-  it("round-trips at the given version", () => {
-    const m = new Map([
-      ["a", "1"],
-      ["b", "2"],
-    ]);
-    persistVersionedMap("v", 7, m);
-    expect(loadVersionedMap("v", 7, isString)).toEqual(m);
-  });
-
-  it("rejects mismatched versions", () => {
-    persistVersionedMap("v", 7, new Map([["a", "1"]]));
-    expect(loadVersionedMap("v", 8, isString).size).toBe(0);
   });
 });

@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Per-branch: a new push supersedes that branch's in-flight run, but two
 # branches building at once no longer cancel each other (they did while
@@ -24,6 +22,9 @@ jobs:
   # the environment gate before building anything.
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +62,9 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/claude/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     # Real deploys still serialize, and none is cancelled halfway.
     concurrency:
       group: pages-deploy

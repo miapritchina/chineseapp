@@ -58,8 +58,8 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 ├── index.html                       Vite root entry, drives <App />
 ├── .storybook/                      Storybook config + fixture providers
 ├── src/
-│   ├── main.tsx                     ErrorBoundary + on-page diag overlay
-│   ├── App.tsx                      Orchestrates everything
+│   ├── main.tsx                     Mounts the app; catches a failed render
+│   ├── App.tsx                      Wires the hooks to the pages
 │   ├── styles.css                   Authoritative for all tokens that ship
 │   ├── fonts.css                    @font-face for the character and text fonts
 │   ├── components/
@@ -76,7 +76,9 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   │   ├── WordHero / MadeOf / WordConnections  Its parts: meanings, the tree, other words
 │   │   ├── WordList / SentenceLine  Small rows with arrows; a sentence set large
 │   │   ├── StatusButton             Star: save / learned
-│   │   ├── ReviewPage               Full-screen SRS surface, routes by facet
+│   │   ├── PracticeSession          The drill, lesson or game open over Practice
+│   │   ├── ReviewPage               A review session: each card with its drill
+│   │   ├── BlameCharacters          "Which character threw you?" after a missed word
 │   │   ├── CombinedRecognitionCard, ReverseRecognitionCard, ClozeCharCard, ClusterRecallCard, ProductionCard  Graded drills
 │   │   ├── WordInferenceCard / WordBuildCard / FamilySweepCard  New words and Sweep games
 │   │   ├── DisambiguationCard       Leech-cluster side-by-side compare
@@ -88,18 +90,25 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   │   ├── ContextPage              Game: recall a saved word inside a real sentence (ungraded)
 │   │   ├── PartnersPage             Game: pick the verb that goes with a noun — 打/接 + 电话 (ungraded)
 │   │   ├── GameRoundEnd             Score + "Another round" after a short game round
-│   │   ├── ClassicPage              三字经 reader
+│   │   ├── ClassicPage / ClassicRoute  三字经 reader
 │   │   ├── DaoPage / DaoRoute       Hatcher's Laozi made interactive (#/dao): meanings, translation, footnotes, marks
 │   │   ├── SentenceStudio           Build-a-sentence composer + word bank
 │   │   ├── PullToRefresh            Long pull-down on Words → check for a new build + reload
+│   │   ├── CrashScreen              Shown when a page fails to draw
 │   │   ├── SignInModal / BugReportModal  Email one-time code; bug report form
 │   │   └── ui/                      DrillShell, PageHeader, GradeButtons, Gloss, SelectWord, Icon…
 │   ├── state/                       contexts.tsx (cloud data providers), uiStore.ts (page, search, half)
 │   ├── hooks/                       Cloud-first hooks; see ARCHITECTURE.md "Cloud-first + local cache pattern"
-│   │   ├── useDictionary            Supabase RPC + cache for word lookups
+│   │   ├── useCloudMap              A synced list: device copy, Supabase, retries (ADR-0025)
+│   │   ├── useDictionary            Word lookups and search; saved words kept on the device
 │   │   ├── useChars                 Fetches public/data-chars.json
 │   │   ├── useSaved                 Statuses: Supabase + local cache
-│   │   ├── useReview                ts-fsrs scheduler at word/char/component level
+│   │   ├── useReview                Review cards: grading, cascade, sync
+│   │   ├── usePracticeMaterial      What every drill, deck and game draws from
+│   │   ├── usePracticeSession       Which session is open, "Just start" stages
+│   │   ├── useNavigation            Page, tab, stacked word pages, Back
+│   │   ├── useWordSearch            Debounced search behind the Words field
+│   │   ├── useTypeface / useSiftKept / useUsageTracking  Display font; Sift's "not today"; analytics
 │   │   ├── usePhoneticComponents    Fetches public/phonetic-components.json
 │   │   ├── useWordsWith             Dictionary words containing a character
 │   │   ├── useDaodejing / …Marks / …Book  道德经 text; finished lines → user_daodejing_lines; private PDF text → user_daodejing_book
@@ -122,6 +131,13 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │       ├── componentSearch.mjs+.d.ts Recursive-closure search + freq map
 │       ├── confusionClusters.mjs+.d.ts Hand-curated leech clusters
 │       ├── fsrs.ts                  ts-fsrs wrapper + cascade math
+│       ├── reviewCards.ts           Which cards a word needs, how they merge
+│       ├── reviewQueue.ts           Which cards a session shows, in which order
+│       ├── practice.ts              Weak, due and problem words from the cards
+│       ├── cloudRows.ts / cloudMerge.ts  Paged reads, batched writes; three-way merge
+│       ├── cacheOwner.ts            Which account the device copy belongs to
+│       ├── wordStore.ts             Dictionary rows of saved words, on the device
+│       ├── strokes.ts               hanzi-writer, loaded on demand
 │       ├── reviewSettings.ts        Session size, drills in Just start, shuffle, sound
 │       ├── flow.ts                  "Just start" stage planner (review → learn)
 │       ├── sift.ts                  Sift triage pool (due words, strongest first)
@@ -130,7 +146,7 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │       ├── partners.ts              Partners round: gap finder, rival/filler options, noun priority
 │       ├── daodejing.ts             道德经 view model, occurrences, progress, resume chapter
 │       ├── learn.ts                 Learn-mode material picker
-│       ├── share.ts                 profile share links (?share=token → live saved set)
+│       ├── share.ts / shareWords.ts  profile share links (?share=token → live saved set)
 │       ├── analytics.ts             PostHog (personal project) usage events + activeSurface (ADR-0019/0020)
 │       └── supabase.ts              Client + wakeUp ping
 ├── public/
@@ -149,10 +165,10 @@ and [ADR-0005](docs/decisions/0005-additive-migrations-and-shape-fallback.md).
 │   ├── build-daodejing.mjs          scripts/daodejing/*.txt → public/daodejing.json
 │   ├── import-laozi.mjs             One-off: Laozi PDF → owner's private row, via the "Import Laozi" workflow (ADR-0023)
 │   ├── seed-supabase.mjs            Bulk-loads ~91k words via service role
-│   └── test-*.mjs                   Sixteen headless test files (npm test)
+│   └── test-*.mjs                   Fourteen headless test files (npm test)
 ├── supabase/
 │   └── migrations/                  Idempotent additive migrations
-├── package.json                     react, d3, ts-fsrs, supabase-js, lz-string
+├── package.json                     react, ts-fsrs, supabase-js, hanzi-writer, lz-string
 ├── vite.config.ts                   base path + vite-plugin-pwa (manifest, SW, caches)
 ├── tsconfig.json
 └── .github/workflows/pages.yml      build job (all branches) + deploy job (claude/main)
@@ -166,8 +182,7 @@ These are hard rules. Bend them only after asking.
 
 ### Tests
 
-- **`npm test` must pass before every commit.** ~105 cases, headless,
-  fast.
+- **`npm test` must pass before every commit.** Headless, under a minute.
 - **`npm test` must pass before any PR is opened or updated.**
 - **All tests should always pass on main.** If they don't, fix
   before doing anything else.

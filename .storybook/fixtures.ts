@@ -151,8 +151,6 @@ export const providerProps = {
       { word: "中国", savedAt: 3 },
     ],
     learned: new Set<string>(["中国"]),
-    wrote: new Set<string>(),
-    review: new Set<string>(),
     getStatus: (key: string) => (key === "中国" ? ("learned" as const) : ("saved" as const)),
     setStatus: () => {},
   },

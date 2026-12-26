@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { logCloudError } from "../lib/cloudRows";
 import { supabase } from "../lib/supabase";
 import { useReconcileTriggers } from "./useReconcileTriggers";
 
@@ -22,7 +23,8 @@ export function useClassicProgress(userId: string | null) {
   const [index, setIndex] = useState<number>(() => loadLocal());
   const indexRef = useRef(index);
   indexRef.current = index;
-  const pushTimer = useRef<number | null>(null);
+  // The write that waits for the scrolling to pause.
+  const waiting = useRef<{ timer: number; send: () => void } | null>(null);
 
   const persist = useCallback(
     (next: number) => {
@@ -32,24 +34,18 @@ export function useClassicProgress(userId: string | null) {
         /* ignore */
       }
       if (!userId) return;
-      // Throttle remote writes — scroll tracking calls this often.
-      if (pushTimer.current) window.clearTimeout(pushTimer.current);
-      pushTimer.current = window.setTimeout(() => {
+      if (waiting.current) window.clearTimeout(waiting.current.timer);
+      const send = () => {
+        waiting.current = null;
         void supabase
           .from("user_classic_progress")
           .upsert(
             { user_id: userId, couplet_index: next, updated_at: new Date().toISOString() },
             { onConflict: "user_id" },
           )
-          .then(({ error }) => {
-            if (
-              error &&
-              !/relation .*user_classic_progress.*does not exist/i.test(error.message || "")
-            ) {
-              console.warn("classic progress upsert failed:", error);
-            }
-          });
-      }, 2000);
+          .then(({ error }) => logCloudError("classic progress write", error));
+      };
+      waiting.current = { timer: window.setTimeout(send, 2000), send };
     },
     [userId],
   );
@@ -72,9 +68,7 @@ export function useClassicProgress(userId: string | null) {
       .eq("user_id", userId)
       .maybeSingle();
     if (error) {
-      if (!/relation .*user_classic_progress.*does not exist/i.test(error.message || "")) {
-        console.warn("classic progress load failed:", error);
-      }
+      logCloudError("classic progress load", error);
       return;
     }
     const remote = data?.couplet_index ?? 0;
@@ -92,9 +86,12 @@ export function useClassicProgress(userId: string | null) {
 
   useReconcileTriggers(userId, reconcile);
 
+  // Closing the page sends what is still waiting.
   useEffect(
     () => () => {
-      if (pushTimer.current) window.clearTimeout(pushTimer.current);
+      if (!waiting.current) return;
+      window.clearTimeout(waiting.current.timer);
+      waiting.current.send();
     },
     [],
   );

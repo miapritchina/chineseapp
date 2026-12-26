@@ -52,12 +52,6 @@ export interface Char {
   hasEtymology: boolean;
 }
 
-export interface DataWords {
-  generated: string;
-  source: string;
-  words: Word[];
-}
-
 export interface DataChars {
   chars: Record<string, Char>;
 }
@@ -69,26 +63,11 @@ export type ModalEntry = { kind: "word" | "char"; key: string };
 // across kinds and facets via cascade + facet-split rules.
 export type ItemKind = "word" | "char" | "component";
 export type Facet =
-  | "recognition" // legacy pre-v66 — migrated to meaningRecognition on load
   | "meaningRecognition"
   | "soundRecognition"
-  | "phoneticTap" // retired v95 — kept only so legacy rows can be scrubbed
-  | "componentSound" // retired v95 — same
-  | "familyTransfer" // retired v107 — owner saw no value; legacy rows scrubbed
   | "production"
   | "reverseRecognition" // v98: gloss → pick the hanzi
   | "clozeChar" // v98: word with a masked char → pick the char
   | "familySweep" // v98: tap all characters containing a component
   | "wordInference" // v98: synthetic, no FSRS row — see recognition-drills.md
   | "clusterRecall"; // v107: synthetic, one card per saved-word cluster
-
-// Unified grade event emitted by every drill component. Centralizes the
-// signature so drill callbacks don't all reinvent it.
-import type { RatingName } from "./fsrs";
-export interface GradeEvent {
-  key: string;
-  rating: RatingName;
-  kind: ItemKind;
-  facet: Facet;
-}
-export type GradeHandler = (event: GradeEvent) => void;

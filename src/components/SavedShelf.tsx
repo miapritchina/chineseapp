@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import type { SavedEntry } from "../hooks/useSaved";
 import { Entity } from "./Entity";
 import { EmptyState } from "./ui/EmptyState";
 import { fitSize } from "../lib/hanzi";
+import { strokeCount } from "../lib/strokes";
 import { normalizePinyin } from "../lib/pinyin";
 import { useCharsCtx, useDictCtx, useSavedCtx } from "../state/contexts";
 
@@ -43,46 +44,30 @@ export function saveSortMode(mode: SortMode) {
   }
 }
 
-export function SavedShelf({ onOpenWord, onOpenChar, weakness, sortMode }: Props) {
-  const { savedList, learned, wrote } = useSavedCtx();
+export const SavedShelf = memo(function SavedShelf({
+  onOpenWord,
+  onOpenChar,
+  weakness,
+  sortMode,
+}: Props) {
+  const { savedList, learned } = useSavedCtx();
   const { findWord } = useDictCtx();
   const { chars } = useCharsCtx();
 
-  // Stroke-count cache. HanziWriter ships per-char stroke data over CDN —
-  // fetch lazily when the user picks the "Strokes" sort, then re-render.
+  // Fetched only for the "Strokes" order; 0 = unknown.
   const [strokeCounts, setStrokeCounts] = useState<Map<string, number>>(new Map());
   useEffect(() => {
     if (sortMode !== "strokes") return;
-    const HW = (
-      window as unknown as {
-        HanziWriter?: { loadCharacterData: (c: string) => Promise<{ strokes?: string[] } | null> };
-      }
-    ).HanziWriter;
-    if (!HW) return;
-    const needed = new Set<string>();
-    for (const e of savedList) {
-      for (const c of e.word) if (!strokeCounts.has(c)) needed.add(c);
-    }
-    if (needed.size === 0) return;
+    const needed = [...new Set(savedList.flatMap((e) => [...e.word]))].filter(
+      (c) => !strokeCounts.has(c),
+    );
+    if (needed.length === 0) return;
     let cancelled = false;
-    (async () => {
-      const results = await Promise.all(
-        [...needed].map(async (c) => {
-          try {
-            const d = await HW.loadCharacterData(c);
-            return [c, d?.strokes?.length ?? 0] as const;
-          } catch {
-            return [c, 0] as const;
-          }
-        }),
-      );
-      if (cancelled) return;
-      setStrokeCounts((prev) => {
-        const next = new Map(prev);
-        for (const [c, n] of results) next.set(c, n);
-        return next;
-      });
-    })();
+    void Promise.all(needed.map(async (c) => [c, (await strokeCount(c)) ?? 0] as const)).then(
+      (counts) => {
+        if (!cancelled) setStrokeCounts((prev) => new Map([...prev, ...counts]));
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -143,12 +128,10 @@ export function SavedShelf({ onOpenWord, onOpenChar, weakness, sortMode }: Props
     return arr;
   }
 
-  // Two status buckets (v99, ADR-0011). Legacy wrote items fold into
-  // learned; legacy review items fold into saved.
   const learnedList: SavedEntry[] = [];
   const savedOnlyList: SavedEntry[] = [];
   for (const e of savedList) {
-    if (wrote.has(e.word) || learned.has(e.word)) learnedList.push(e);
+    if (learned.has(e.word)) learnedList.push(e);
     else savedOnlyList.push(e);
   }
 
@@ -185,4 +168,4 @@ export function SavedShelf({ onOpenWord, onOpenChar, weakness, sortMode }: Props
       {grid(learnedList)}
     </>
   );
-}
+});

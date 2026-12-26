@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { logCloudError } from "../lib/cloudRows";
 import { supabase } from "../lib/supabase";
 
 // The Sentence Studio composer draft — the in-progress list of saved-word
@@ -11,7 +12,6 @@ import { supabase } from "../lib/supabase";
 // draft wins; an offline draft is uploaded only when the cloud has none.
 
 const KEY = "e2.draft";
-const NO_TABLE = /relation .*user_sentence_draft.*does not exist/i;
 
 function loadLocal(): string[] {
   try {
@@ -67,9 +67,7 @@ export function useSentenceDraft({ userId }: Opts) {
         .maybeSingle();
       if (cancelled) return;
       if (error) {
-        if (!NO_TABLE.test(error.message || "")) {
-          console.warn("user_sentence_draft load failed:", error);
-        }
+        logCloudError("user_sentence_draft load", error);
         // Migration not applied — keep working off the local cache.
         syncedRef.current = false;
         return;
@@ -89,9 +87,7 @@ export function useSentenceDraft({ userId }: Opts) {
               { user_id: userId, keys: local, updated_at: new Date().toISOString() },
               { onConflict: "user_id" },
             );
-          if (upErr && !NO_TABLE.test(upErr.message || "")) {
-            console.error("user_sentence_draft seed failed:", upErr);
-          }
+          logCloudError("user_sentence_draft seed", upErr);
         }
       }
       syncedRef.current = true;
@@ -113,9 +109,7 @@ export function useSentenceDraft({ userId }: Opts) {
         { onConflict: "user_id" },
       )
       .then(({ error }) => {
-        if (error && !NO_TABLE.test(error.message || "")) {
-          console.error("user_sentence_draft upsert failed:", error);
-        }
+        logCloudError("user_sentence_draft upsert", error);
       });
   }, [keys, userId]);
 

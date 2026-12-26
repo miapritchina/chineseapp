@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRef } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { GradeButtons } from "./GradeButtons";
 import { DrillShell } from "./DrillShell";
 import { DrillHelp } from "./DrillHelp";
@@ -91,49 +91,51 @@ describe("DrillHelp", () => {
   });
 });
 
+const writer = vi.hoisted(() => ({ create: vi.fn() }));
+vi.mock("hanzi-writer", () => ({ default: writer }));
+
 describe("HanziGlyph", () => {
-  afterEach(() => {
-    delete (window as unknown as { HanziWriter?: unknown }).HanziWriter;
-    vi.restoreAllMocks();
-  });
+  afterEach(() => writer.create.mockReset());
 
-  it("animate: creates the writer, animates, and replays via ref", () => {
+  it("animate: shows the character, then draws it, and replays via ref", async () => {
     const animateCharacter = vi.fn();
-    const create = vi.fn(() => ({ animateCharacter }));
-    (window as unknown as { HanziWriter: unknown }).HanziWriter = { create };
-
+    writer.create.mockReturnValue({ animateCharacter });
     const ref = createRef<HanziGlyphHandle>();
-    render(<HanziGlyph ref={ref} char="好" mode="animate" />);
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(animateCharacter).toHaveBeenCalledTimes(1);
+    const { container } = render(<HanziGlyph ref={ref} char="好" mode="animate" />);
+    expect(container.querySelector(".zh")?.textContent).toBe("好");
+    await waitFor(() => expect(animateCharacter).toHaveBeenCalledTimes(1));
+    expect(container.querySelector(".zh")).toBeNull();
     ref.current?.replay();
     expect(animateCharacter).toHaveBeenCalledTimes(2);
   });
 
-  it("animate: paints a text fallback when HanziWriter is absent", () => {
+  it("animate: goes back to the plain character without stroke data", async () => {
+    writer.create.mockImplementation((_el, _char, opts) => {
+      opts.onLoadCharDataError();
+      return { animateCharacter: vi.fn() };
+    });
     const { container } = render(<HanziGlyph char="好" mode="animate" />);
-    const fb = container.querySelector(".zh");
-    expect(fb?.textContent).toBe("好");
+    await waitFor(() => expect(writer.create).toHaveBeenCalled());
+    expect(container.querySelector(".zh")?.textContent).toBe("好");
   });
 
-  it("quiz: runs quiz and forwards onComplete mistakes", () => {
-    let completeCb: ((info: { totalMistakes: number }) => void) | undefined;
-    const quiz = vi.fn((opts) => {
-      completeCb = opts.onComplete;
-    });
-    const create = vi.fn(() => ({ quiz, cancelQuiz: vi.fn() }));
-    (window as unknown as { HanziWriter: unknown }).HanziWriter = { create };
-
+  it("quiz: forwards onComplete mistakes", async () => {
+    const quiz = vi.fn();
+    writer.create.mockReturnValue({ quiz, cancelQuiz: vi.fn() });
     const onComplete = vi.fn();
     render(<HanziGlyph char="好" mode="quiz" onComplete={onComplete} />);
-    expect(quiz).toHaveBeenCalledTimes(1);
-    completeCb?.({ totalMistakes: 2 });
+    await waitFor(() => expect(quiz).toHaveBeenCalledTimes(1));
+    quiz.mock.calls[0][0].onComplete({ totalMistakes: 2 });
     expect(onComplete).toHaveBeenCalledWith(2);
   });
 
-  it("quiz: reports onError when HanziWriter is absent", () => {
+  it("quiz: reports missing stroke data instead of waiting forever", async () => {
+    writer.create.mockImplementation((_el, _char, opts) => {
+      opts.onLoadCharDataError();
+      return { quiz: vi.fn(), cancelQuiz: vi.fn() };
+    });
     const onError = vi.fn();
     render(<HanziGlyph char="好" mode="quiz" onError={onError} />);
-    expect(onError).toHaveBeenCalledWith("Hanzi Writer not loaded.");
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
   });
 });

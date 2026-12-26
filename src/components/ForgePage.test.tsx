@@ -30,8 +30,6 @@ describe("ForgePage", () => {
           saved: new Set(WORDS),
           savedList: WORDS.map((word) => ({ word, savedAt: 0 })),
           learned: new Set(),
-          wrote: new Set(),
-          review: new Set(),
           getStatus: () => null,
           setStatus: vi.fn(),
         }}
