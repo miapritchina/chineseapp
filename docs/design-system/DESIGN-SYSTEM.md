@@ -7,7 +7,7 @@ The rules behind every screen since v174
 ## Principles
 
 1. **The characters are the design.** They are the largest thing on the
-   screen, with red pinyin above. Hide the pinyin only while a drill tests
+   screen, with red pinyin above, grey in drills, games and lessons. Hide the pinyin only while a drill tests
    it. Never use a character as an ornament or an icon.
 2. **Space instead of boxes.** No outlines, cards, fills or shadows. What
    belongs together stands close; unrelated things stand apart. Everything
@@ -28,11 +28,11 @@ Four colours, each with its own meaning. Light and dark values are in
 | Token | Means |
 |---|---|
 | `--ink` / `--bg` | text and page |
-| `--mut` | secondary text |
+| `--mut` | secondary text, pinyin in drills, games and lessons |
 | `--dim`, `--line` | inactive characters, the few lines that remain (fields, tree) |
-| `--red` | pinyin, the accent, a wrong answer |
+| `--red` | pinyin outside practice, the accent, a wrong answer |
 | `--gold` | what is being asked, the current pick, a saved star |
-| `--green` | a right answer |
+| `--green` | a right answer, also where it fills the gap in the question |
 | `--role-meaning`, `--role-sound` | clay and blue, only for lines and labels in "Made of" |
 
 ## Type
@@ -72,7 +72,8 @@ it), `.grid`, `.row`, `.btn`, `.icon`, `.h` (quiet heading), `.py`, `.zh`.
 ## Layout and motion
 
 - Tap targets are at least 44 px. Answer options leave 60 units between
-  rows.
+  rows. When any option is longer than one character, the options stand in
+  one column.
 - Tabs scroll the document; every other page is its own scroll surface, so
   a tab keeps its place underneath.
 - Motion only answers an action: a card following the finger, a shake for

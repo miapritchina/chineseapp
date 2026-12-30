@@ -117,10 +117,16 @@ export function CombinedRecognitionCard({
         <>
           <div className="recall">
             <span className="py">{pinyin}</span>
-            <GradeButtons label="Sound" picked={soundGrade} onPick={pickSound} />
-          </div>
-          <div className="recall">
             <Gloss defs={defs} limit={4} />
+          </div>
+          <div className="page-foot recall-grades">
+            <p className="grade-label" aria-hidden="true">
+              Sound
+            </p>
+            <GradeButtons label="Sound" picked={soundGrade} onPick={pickSound} />
+            <p className="grade-label" aria-hidden="true">
+              Meaning
+            </p>
             <GradeButtons label="Meaning" picked={meaningGrade} onPick={pickMeaning} />
           </div>
         </>

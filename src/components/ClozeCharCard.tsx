@@ -62,7 +62,7 @@ export function ClozeCharCard({ word, gloss, savedWords, onScore, onOpenEntity }
               itemKey={g}
               size={size}
               pinyin={picked === null ? "hide" : "show"}
-              tone={i === task.maskIndex ? "gold" : undefined}
+              tone={i !== task.maskIndex ? undefined : isCorrect ? "right" : "gold"}
               onTap={picked !== null ? onOpenEntity : undefined}
             />
           ),
