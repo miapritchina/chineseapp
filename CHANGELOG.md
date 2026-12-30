@@ -11,6 +11,17 @@ Categories: **Added** · **Changed** · **Fixed** · **Deprecated** · **Removed
 
 ## [Unreleased]
 
+## [v176] — 2026-12-30
+
+### Changed
+- Pinyin is grey in drills, games and lessons. Elsewhere it stays red.
+- Fill the gap: after a right answer the filled-in character is green, like
+  the option you picked. After a wrong one it stays gold.
+- Recognition card: the translation sits under the word and its pinyin. The
+  Sound and Meaning grades are named and sit together at the bottom.
+- Reverse and Partner words: when an answer is longer than one character, the
+  answers stand in one column, so two words no longer read as one.
+
 ## [v175] — 2026-12-26
 
 Review of the whole app for safety, stability, speed and code quality (owner

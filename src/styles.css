@@ -281,6 +281,10 @@ html:has(.page) {
   flex-direction: column;
   padding: 4px var(--pad) calc(18px + var(--bottom));
 }
+/* Beside answers red would read as "wrong". */
+.page-fill .py {
+  color: var(--mut);
+}
 .page-foot {
   margin-top: auto;
   padding-top: 28px;
@@ -846,6 +850,14 @@ html:has(.page) {
   font-size: 46px;
   white-space: normal;
 }
+.grade-label {
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--mut);
+}
+.recall-grades .grades + .grade-label {
+  margin-top: 16px;
+}
 .vertical {
   display: flex;
   flex: 1;
@@ -887,6 +899,11 @@ html:has(.page) {
   align-items: end;
   justify-items: center;
   margin-top: 5vh;
+}
+/* Side by side, two short words read as one long word. */
+.options.is-column {
+  --cols: 1;
+  --rg: 18;
 }
 .gap-word {
   display: flex;

@@ -44,7 +44,7 @@ import { AppStateProvider } from "./state/contexts";
 import { useUIStore } from "./state/uiStore";
 
 // Shown at the foot of the menu and sent with every bug report.
-const APP_VERSION = "chinese v175";
+const APP_VERSION = "chinese v176";
 
 export function App() {
   const auth = useAuth();

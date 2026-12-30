@@ -51,14 +51,15 @@ export function ReverseRecognitionCard({
     if (picked === null) return;
     onScore(isCorrect ? 1 : 0);
   };
-  const size = Math.min(...options.map((w) => fitSize(w, 140, 164)));
+  const column = options.some((w) => [...w].length > 1);
+  const size = column ? Math.min(...options.map((w) => fitSize(w, 84))) : 140;
 
   return (
     <div className="card" onClick={picked !== null ? advance : undefined}>
       <div className="prompt">
         <Gloss defs={[gloss]} />
       </div>
-      <div className="grid options">
+      <div className={`grid options${column ? " is-column" : ""}`}>
         {options.map((w) => (
           <Entity
             key={w}

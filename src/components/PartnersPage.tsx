@@ -158,7 +158,8 @@ function PartnerCardView({
     if (i === spot.baseIndex) return [noun];
     return [{ text: tok, kind: isWordToken(tok) ? "word" : "punct" }];
   });
-  const size = Math.min(...card.options.map((o) => fitSize(o, 84, 164)));
+  const column = card.options.some((o) => [...o].length > 1);
+  const size = column ? Math.min(...card.options.map((o) => fitSize(o, 64))) : 84;
 
   return (
     <div
@@ -176,7 +177,7 @@ function PartnerCardView({
     >
       <p className="partner-en">{sentence.english}</p>
       <SentenceLine pieces={pieces} max={84} revealed={answered} onOpen={onOpenEntity} />
-      <div className="grid options">
+      <div className={`grid options${column ? " is-column" : ""}`}>
         {card.options.map((option) => (
           <Entity
             key={option}
